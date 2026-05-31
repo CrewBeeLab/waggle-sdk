@@ -32,6 +32,59 @@ export interface BusinessEffectProposal {
   createdAt: string;
 }
 
+export type AgentRunStatus =
+  | "created"
+  | "session_resolved"
+  | "package_loaded"
+  | "permission_boundary_compiled"
+  | "context_packed"
+  | "worker_scheduled"
+  | "running"
+  | "waiting_for_tool"
+  | "waiting_for_confirmation"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "expired";
+
+export interface RunTraceEvent {
+  id: string;
+  runId: string;
+  sequence: number;
+  timestamp: string;
+  type: string;
+  actor: "system" | "runtime" | "model" | "agent" | "tool" | "permission_guard" | "product";
+  payload: JsonObject;
+  redactionLevel: "none" | "partial" | "full";
+}
+
+export interface AuditRecord {
+  id: string;
+  runId: string;
+  sessionId: string;
+  productId: string;
+  workspaceId: string;
+  actorUserId: string;
+  packageRef: PackageRef;
+  runPermissionBoundaryId: string;
+  action: string;
+  target?: string;
+  decision?: "allow" | "ask" | "deny";
+  confirmationId?: string;
+  createdAt: string;
+}
+
+export interface ConfirmationResult {
+  proposalId: string;
+  decision: "confirmed" | "rejected" | "edited" | "expired";
+  confirmedBy: string;
+  productExecution?: {
+    status: "executed" | "skipped" | "failed";
+    businessEffectIds: readonly string[];
+  };
+  metadata?: JsonObject;
+}
+
 export type RuntimeAdapterId = "pi-core" | "pi-coding-sdk" | "openai-agents" | "opencode" | "openclaw" | "codex" | "claude-code" | "mock" | "custom";
 export type ExecutionEnvironmentType = "product_api" | "project_workspace" | "native_harness" | "sandbox" | "eval";
 export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "system";
@@ -75,20 +128,28 @@ export interface ProductIntegrationManifest {
     waggleMayStoreTracePayloads: "none" | "redacted" | "summary";
     piiPolicy?: "none" | "redact" | "hash" | "product_owned";
   };
+  sdkCompatibility?: {
+    minimumSdkVersion?: string;
+    testedSdkVersions?: readonly string[];
+  };
 }
 
 export interface AgentPackageManifest {
-  kind: "AgentPackage";
+  kind?: "AgentPackage";
   packageId: string;
-  id: string;
+  id?: string;
   displayName: string;
   version: string;
-  productId: string;
+  productId?: string;
   productIntegrationId?: string;
   packageKind?: "agent" | "team" | "flow";
   runtime: {
-    preferredAdapter: RuntimeAdapterId;
-    supportedAdapters: readonly RuntimeAdapterId[];
+    preferredAdapter?: RuntimeAdapterId;
+    supportedAdapters?: readonly RuntimeAdapterId[];
+    adapter?: RuntimeAdapterId;
+    workerProfile?: "product_api" | "coding_workspace" | "native_harness" | "sandbox_job";
+    isolationProfile?: "product_api" | "workspace" | "native_harness" | "sandboxed" | "eval";
+    toolExecutionMode?: "sequential" | "parallel";
   };
   profile: {
     role?: string;
@@ -98,9 +159,15 @@ export interface AgentPackageManifest {
     nonGoals?: readonly string[];
     completionGate?: readonly string[];
   };
-  toolManifest: { allowedTools: readonly string[] };
+  toolManifest?: { allowedTools: readonly string[] };
   tools?: readonly JsonObject[];
-  policy: {
+  permissions?: {
+    defaultToolDecision: "allow" | "ask" | "deny";
+    rules: readonly JsonObject[];
+    confirmationPolicy?: JsonObject;
+    sandboxPolicyRef?: string;
+  };
+  policy?: {
     defaultDecision: "deny";
     deniedTools?: readonly string[];
     noSelfModification: true;
@@ -108,13 +175,81 @@ export interface AgentPackageManifest {
     longTermMemoryWrites: "proposal_only";
     rules?: readonly JsonObject[];
   };
-  memoryScope: JsonObject;
+  memoryScope?: JsonObject;
   context?: JsonObject;
   session?: JsonObject;
   environment?: { type?: ExecutionEnvironmentType; environmentType?: ExecutionEnvironmentType; sandboxProfileRef?: string; requiredCapabilities?: readonly string[] };
   outputContract?: { schemaRef: string; finalResponsePolicy: "message" | "artifact" | "business_effect_proposal" | "mixed" };
-  traceEvents: readonly string[];
+  events?: {
+    emitProgress: boolean;
+    emitToolCalls: boolean;
+    emitArtifacts: boolean;
+    emitPermissionDecisions: boolean;
+  };
+  traceEvents?: readonly string[];
   evals: readonly string[];
+  examples?: readonly JsonObject[];
+  sdkAuthoring?: {
+    validatedBy?: "@waggle-ai/sdk";
+    sdkVersion?: string;
+    validationReportRef?: string;
+  };
+}
+
+export interface AgentSessionRecord {
+  id: string;
+  productId: string;
+  productSessionId: string;
+  workspaceId: string;
+  actorUserId: string;
+  packageRef: PackageRef;
+  status: "active" | "idle" | "closed" | "archived";
+  environmentId: string;
+  currentWorkerId?: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt?: string;
+  metadata?: JsonObject;
+}
+
+export interface AgentRunRecord {
+  id: string;
+  sessionId: string;
+  productId: string;
+  workspaceId: string;
+  actorUserId: string;
+  packageRef: PackageRef;
+  status: AgentRunStatus;
+  inputRef: string;
+  runPermissionBoundaryId?: string;
+  workerId?: string;
+  environmentId?: string;
+  idempotencyKey?: string;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+  failure?: JsonObject;
+}
+
+export interface ExecutionEnvironmentRef {
+  environmentId: string;
+  type: ExecutionEnvironmentType;
+  ownerSessionId: string;
+  workspaceId: string;
+  lifecycle: "ephemeral" | "session" | "workspace" | "persistent";
+  metadata: JsonObject;
+}
+
+export interface AgentSessionWorld {
+  session: AgentSessionRecord;
+  context: JsonObject;
+  environment: ExecutionEnvironmentRef;
+  sandboxRefs: readonly JsonObject[];
+  nativeRuntimeRefs: readonly JsonObject[];
+  permissionState: JsonObject;
+  availableTools: readonly ToolDefinition[];
+  recentTraceRefs: readonly JsonObject[];
 }
 
 export interface ToolDefinition {
@@ -141,20 +276,92 @@ export interface ToolDefinition {
 }
 
 export interface RunPermissionBoundaryView {
-  id: string;
+  kind: "RunPermissionBoundary";
+  boundaryId: string;
   runId: string;
   sessionId: string;
+  packageId: string;
+  productId: string;
+  workspaceId: string;
+  actorUserId: string;
+  packageVersion: string;
+  environmentRef: string;
+  allowedTools: readonly string[];
+  askTools: readonly string[];
+  deniedTools: readonly string[];
+  confirmationRules: readonly JsonObject[];
+  sandboxRules: readonly JsonObject[];
+  auditRequired: boolean;
+  policyHash: string;
+  compiledAt: string;
+  expiresAt: string;
+}
+
+export interface CreateAgentSessionRequest {
+  productId: string;
+  productSessionId: string;
+  workspaceId: string;
+  actorUserId: string;
+  packageRef: PackageRef;
+  executionEnvironment: {
+    type: ExecutionEnvironmentType;
+    ref: string;
+  };
+  initialContext?: JsonObject;
+}
+
+export interface AgentSessionResponse {
+  id: string;
   productId: string;
   workspaceId: string;
   actorUserId: string;
   packageRef: PackageRef;
-  environmentRef: string;
-  allowedTools: readonly JsonObject[];
-  askTools: readonly JsonObject[];
-  deniedTools: readonly JsonObject[];
-  confirmationRules: readonly JsonObject[];
-  sandboxRules: readonly JsonObject[];
-  auditRequirements: readonly JsonObject[];
-  expiresAt: string;
-  status: "active" | "expired" | "revoked";
+}
+
+export interface CreateAgentRunRequest {
+  sessionId: string;
+  input: JsonObject;
+  contextPatch?: JsonObject;
+  runOptions?: {
+    stream?: boolean;
+    idempotencyKey?: string;
+  };
+  metadata?: JsonObject;
+}
+
+export interface AgentRunResponse {
+  id: string;
+  sessionId: string;
+  status: string;
+}
+
+export interface AgentPackageVersionSource {
+  packageId: string;
+  version: string;
+  sourceType: "cap_author_source" | "manifest" | "bundle";
+  source: JsonObject;
+}
+
+export interface ReleaseAgentPackageRequest {
+  channel: "development" | "staging" | "production" | string;
+  releasedBy: string;
+  metadata?: JsonObject;
+}
+
+export interface PermissionExplainRequest {
+  runId: string;
+  toolName: string;
+  input?: JsonObject;
+}
+
+export function defineProductIntegration<TManifest extends ProductIntegrationManifest>(manifest: TManifest): TManifest {
+  return manifest;
+}
+
+export function defineAgentPackage<TManifest extends AgentPackageManifest>(manifest: TManifest): TManifest {
+  return manifest;
+}
+
+export function defineToolDefinition<TDefinition extends ToolDefinition>(definition: TDefinition): TDefinition {
+  return definition;
 }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createToolProvider, defineTool, toolResult } from "../../dist/tool-provider/index.js";
+import { businessEffectProposal, createToolProvider, defineTool, requireIdempotencyKey, serviceTokenVerifier, toolResult } from "../../dist/tool-provider/index.js";
 
 test("tool-provider helpers define tools and verify service-token requests", () => {
   const tool = defineTool({ name: "sample.resources.search", handler: () => toolResult.ok([]) });
@@ -9,4 +9,26 @@ test("tool-provider helpers define tools and verify service-token requests", () 
   assert.equal(provider.getTool("sample.resources.search"), tool);
   assert.equal(provider.verifyRequest(new Headers({ authorization: "Bearer secret" })), true);
   assert.equal(provider.verifyRequest(new Headers({ authorization: "Bearer wrong" })), false);
+  assert.equal(serviceTokenVerifier("secret").verify({ headers: new Headers({ authorization: "Bearer secret" }) }), true);
+});
+
+test("tool-provider helpers require idempotency and construct ask/proposal results", () => {
+  assert.equal(requireIdempotencyKey({ runId: "run_1", sessionId: "session_1", workspaceId: "ws_1", actorUserId: "user_1", idempotencyKey: "idem_1" }), "idem_1");
+  assert.throws(() => requireIdempotencyKey({ runId: "run_1", sessionId: "session_1", workspaceId: "ws_1", actorUserId: "user_1" }), /idempotency/i);
+  const proposal = businessEffectProposal({
+    id: "proposal_1",
+    runId: "run_1",
+    productId: "sample-product",
+    workspaceId: "ws_1",
+    summary: "Create a product-owned todo.",
+    actions: [],
+    editable: true,
+    riskLevel: "medium",
+    sourceRefs: [],
+    createdAt: "2026-05-31T00:00:00.000Z",
+  });
+  assert.equal(proposal.kind, "business_effect_proposal");
+  assert.equal(proposal.requiresConfirmation, true);
+  assert.deepEqual(toolResult.ask("Needs confirmation", proposal), { status: "ask", reason: "Needs confirmation", businessEffectProposal: proposal });
+  assert.deepEqual(toolResult.deny("Outside RunPermissionBoundary"), { status: "deny", reason: "Outside RunPermissionBoundary" });
 });

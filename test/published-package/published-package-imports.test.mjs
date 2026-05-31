@@ -13,6 +13,7 @@ const subpaths = [
   "../../dist/testing/index.js",
   "../../dist/errors/index.js",
   "../../dist/product-positioning/index.js",
+  "../../dist/generated/index.js",
 ];
 
 test("published package subpath exports have built import targets", async () => {

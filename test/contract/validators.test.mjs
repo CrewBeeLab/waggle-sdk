@@ -7,13 +7,16 @@ import {
   validateNoForbiddenAgentPackagePatterns,
   validateNoForbiddenToolPatterns,
   validateProductIntegrationManifest,
+  validateRunPermissionBoundaryView,
   validateToolDefinition,
 } from "../../dist/validators/index.js";
 
 test("manifest validators enforce semantic contract preflight", () => {
   assert.equal(validateProductIntegrationManifest(validProductIntegration()).ok, true);
   assert.equal(validateAgentPackageManifest(validAgentPackage()).ok, true);
+  assert.equal(validateAgentPackageManifest(validDocumentStyleAgentPackage()).ok, true);
   assert.equal(validateToolDefinition(validToolDefinition()).ok, true);
+  assert.equal(validateRunPermissionBoundaryView(validRunPermissionBoundary()).ok, true);
 });
 
 test("regression validators block deprecated or forbidden public patterns", () => {
@@ -76,6 +79,26 @@ function validAgentPackage() {
   };
 }
 
+function validDocumentStyleAgentPackage() {
+  return {
+    packageId: "sample.docs-assistant",
+    displayName: "Sample Docs Assistant",
+    version: "0.7.0",
+    productIntegrationId: "sample-product",
+    packageKind: "agent",
+    runtime: { adapter: "pi-core", workerProfile: "product_api", isolationProfile: "product_api" },
+    profile: { name: "Docs Assistant", mission: "Answer product questions.", instructions: ["Use declared tools only."] },
+    tools: [{ name: "sample.read" }],
+    permissions: { defaultToolDecision: "deny", rules: [] },
+    context: { requiredProductContext: ["currentView"] },
+    session: { sessionStrategy: "product_session_bound" },
+    environment: { environmentType: "product_api" },
+    outputContract: { schemaRef: "sample.output", finalResponsePolicy: "message" },
+    events: { emitProgress: true, emitToolCalls: true, emitArtifacts: true, emitPermissionDecisions: true },
+    evals: ["happy-path"],
+  };
+}
+
 function validToolDefinition() {
   return {
     name: "sample.propose",
@@ -94,5 +117,29 @@ function validToolDefinition() {
     directBusinessWrite: false,
     toolProxyRequired: true,
     productCredentialPolicy: "tool_proxy_injected",
+  };
+}
+
+function validRunPermissionBoundary() {
+  return {
+    kind: "RunPermissionBoundary",
+    boundaryId: "rpb_1",
+    runId: "run_1",
+    sessionId: "session_1",
+    packageId: "sample.assistant",
+    productId: "sample-product",
+    workspaceId: "workspace_1",
+    actorUserId: "user_1",
+    packageVersion: "0.7.0",
+    environmentRef: "env_1",
+    allowedTools: ["sample.read"],
+    askTools: [],
+    deniedTools: [],
+    confirmationRules: [],
+    sandboxRules: [],
+    auditRequired: true,
+    policyHash: "sha256:policy",
+    compiledAt: "2026-05-31T00:00:00.000Z",
+    expiresAt: "2026-05-31T00:15:00.000Z",
   };
 }

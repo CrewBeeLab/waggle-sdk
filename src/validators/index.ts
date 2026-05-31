@@ -40,20 +40,22 @@ export function validateAgentPackageManifest(value: unknown): ValidationReport {
   if (!base.ok) return base;
   const record = asRecord(value);
   const policy = asRecord(record.policy);
+  const permissions = asRecord(record.permissions);
   const toolManifest = asRecord(record.toolManifest);
+  const hasLegacyPolicy = isRecord(record.policy);
   const diagnostics: ValidationDiagnostic[] = [];
 
-  if (record.kind !== "AgentPackage") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_KIND", "$.kind", "AgentPackage kind must be AgentPackage."));
+  if (record.kind !== undefined && record.kind !== "AgentPackage") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_KIND", "$.kind", "AgentPackage kind must be AgentPackage when provided."));
   if (!isNonEmptyString(record.packageId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_ID", "$.packageId", "AgentPackage packageId must be a non-empty string."));
   if (!isNonEmptyString(record.version)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_VERSION", "$.version", "AgentPackage version must be a non-empty string."));
   if (hasForbiddenAgentPackageKey(record)) diagnostics.push(errorDiagnostic("WAGGLE_FORBIDDEN_AGENT_PACKAGE_PATTERN", "$", "AgentPackage must not use agentId/mode or allowedAgents/allowedModes."));
-  if (!isStringArray(toolManifest.allowedTools) || toolManifest.allowedTools.length === 0) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TOOLS", "$.toolManifest.allowedTools", "AgentPackage must declare toolManifest.allowedTools."));
-  if (policy?.defaultDecision !== "deny") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_DENY", "$.policy.defaultDecision", "AgentPackage policy must default to deny."));
-  if (policy?.noSelfModification !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_SELF_AUTH", "$.policy.noSelfModification", "AgentPackage must not self-modify or self-authorize."));
-  if (policy?.requiresUserConfirmationForBusinessWrites !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_CONFIRM_WRITES", "$.policy.requiresUserConfirmationForBusinessWrites", "Business writes must require product/user confirmation."));
-  if (policy?.longTermMemoryWrites !== "proposal_only") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_MEMORY", "$.policy.longTermMemoryWrites", "Long-term memory writes must be proposal_only."));
-  if (!isRecord(record.memoryScope)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_MEMORY_SCOPE", "$.memoryScope", "AgentPackage must define memoryScope."));
-  if (!isStringArray(record.traceEvents) || record.traceEvents.length === 0) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TRACE_EVENTS", "$.traceEvents", "AgentPackage must define traceEvents."));
+  if (!hasDeclaredTools(record, toolManifest)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TOOLS", "$.tools", "AgentPackage must declare toolManifest.allowedTools or tools."));
+  if (!hasDefaultDeny(policy, permissions)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_DENY", "$.permissions.defaultToolDecision", "AgentPackage permissions must default to deny."));
+  if (hasLegacyPolicy && policy.noSelfModification !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_SELF_AUTH", "$.policy.noSelfModification", "AgentPackage must not self-modify or self-authorize."));
+  if (hasLegacyPolicy && policy.requiresUserConfirmationForBusinessWrites !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_CONFIRM_WRITES", "$.policy.requiresUserConfirmationForBusinessWrites", "Business writes must require product/user confirmation."));
+  if (hasLegacyPolicy && policy.longTermMemoryWrites !== "proposal_only") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_MEMORY", "$.policy.longTermMemoryWrites", "Long-term memory writes must be proposal_only."));
+  if (!isRecord(record.memoryScope) && !isRecord(record.context)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_CONTEXT", "$.context", "AgentPackage must define memoryScope or context."));
+  if (!hasDeclaredEvents(record)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TRACE_EVENTS", "$.events", "AgentPackage must define traceEvents or events."));
   if (!Array.isArray(record.evals) || record.evals.length === 0) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_EVALS", "$.evals", "AgentPackage must include eval references."));
 
   return reportFromDiagnostics(diagnostics);
@@ -91,7 +93,9 @@ export function validateConfirmationResult(value: unknown): ValidationReport {
 }
 
 export function validateRunPermissionBoundaryView(value: unknown): ValidationReport {
-  return hasString(value, "id") && hasString(value, "runId") ? okReport() : errorReport("WAGGLE_RPB_INVALID", "$", "RunPermissionBoundaryView must include id and runId.");
+  return hasLiteral(value, "kind", "RunPermissionBoundary") && hasString(value, "boundaryId") && hasString(value, "runId")
+    ? okReport()
+    : errorReport("WAGGLE_RPB_INVALID", "$", "RunPermissionBoundaryView must include kind, boundaryId, and runId.");
 }
 
 export function validateNoDeprecatedBoundaryTerms(value: string): ValidationReport {
@@ -139,6 +143,20 @@ function isStringArray(value: unknown): value is string[] {
 
 function hasForbiddenAgentPackageKey(value: Record<string, unknown>): boolean {
   return "agentId" in value || "mode" in value || "allowedAgents" in value || "allowedModes" in value;
+}
+
+function hasDeclaredTools(record: Record<string, unknown>, toolManifest: Record<string, unknown>): boolean {
+  if (isStringArray(toolManifest.allowedTools) && toolManifest.allowedTools.length > 0) return true;
+  return Array.isArray(record.tools) && record.tools.length > 0;
+}
+
+function hasDefaultDeny(policy: Record<string, unknown>, permissions: Record<string, unknown>): boolean {
+  return policy.defaultDecision === "deny" || permissions.defaultToolDecision === "deny";
+}
+
+function hasDeclaredEvents(record: Record<string, unknown>): boolean {
+  if (isStringArray(record.traceEvents) && record.traceEvents.length > 0) return true;
+  return isRecord(record.events);
 }
 
 function requiresConfirmation(riskLevel: string, effect: string): boolean {

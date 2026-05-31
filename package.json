@@ -49,6 +49,10 @@
       "types": "./dist/product-positioning/index.d.ts",
       "import": "./dist/product-positioning/index.js"
     },
+    "./generated": {
+      "types": "./dist/generated/index.d.ts",
+      "import": "./dist/generated/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": ["dist", "README.md", "LICENSE"],

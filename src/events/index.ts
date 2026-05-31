@@ -7,6 +7,63 @@ export interface RunUnknownEvent {
 
 export type ParsedRunEvent = RunEvent | RunUnknownEvent;
 
+export interface RunEventReducerState {
+  readonly runId?: string;
+  readonly lastSequence: number;
+  readonly events: readonly RunEvent[];
+  readonly unknownEvents: readonly RunUnknownEvent[];
+  readonly completed: boolean;
+  readonly failed: boolean;
+}
+
+export interface RunEventReducer {
+  readonly state: RunEventReducerState;
+  reduce(value: unknown): RunEventReducerState;
+  reset(): RunEventReducerState;
+}
+
+export function createRunEventReducer(initialState: Partial<RunEventReducerState> = {}): RunEventReducer {
+  let state: RunEventReducerState = {
+    lastSequence: initialState.lastSequence ?? 0,
+    events: initialState.events ?? [],
+    unknownEvents: initialState.unknownEvents ?? [],
+    completed: initialState.completed ?? false,
+    failed: initialState.failed ?? false,
+    ...(initialState.runId === undefined ? {} : { runId: initialState.runId }),
+  };
+
+  return {
+    get state() {
+      return state;
+    },
+    reduce(value: unknown) {
+      const parsed = parseRunEvent(value);
+      if (isUnknownEvent(parsed)) {
+        state = { ...state, unknownEvents: [...state.unknownEvents, parsed] };
+        return state;
+      }
+      if (state.runId !== undefined && parsed.runId !== state.runId) {
+        state = { ...state, unknownEvents: [...state.unknownEvents, { type: "unknown", raw: parsed }] };
+        return state;
+      }
+      if (parsed.sequence <= state.lastSequence || state.events.some((event) => event.id === parsed.id)) return state;
+      state = {
+        runId: state.runId ?? parsed.runId,
+        lastSequence: parsed.sequence,
+        events: [...state.events, parsed],
+        unknownEvents: state.unknownEvents,
+        completed: state.completed || parsed.type === "run.completed" || parsed.type === "run.succeeded",
+        failed: state.failed || parsed.type === "run.failed",
+      };
+      return state;
+    },
+    reset() {
+      state = { lastSequence: 0, events: [], unknownEvents: [], completed: false, failed: false };
+      return state;
+    },
+  };
+}
+
 export function parseRunEvent(value: unknown): ParsedRunEvent {
   if (!isRecord(value)) return { type: "unknown", raw: value };
   if (
@@ -35,6 +92,10 @@ export function parseRunEvent(value: unknown): ParsedRunEvent {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isUnknownEvent(value: ParsedRunEvent): value is RunUnknownEvent {
+  return "raw" in value && value.type === "unknown";
 }
 
 function isJsonObject(value: unknown): value is RunEvent["payload"] {

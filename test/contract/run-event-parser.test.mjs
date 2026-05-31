@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { parseRunEvent } from "../../dist/events/index.js";
+import { createRunEventReducer, parseRunEvent } from "../../dist/events/index.js";
 
 test("RunEvent parser preserves unknown events without throwing", () => {
   assert.deepEqual(parseRunEvent({ unexpected: true }), { type: "unknown", raw: { unexpected: true } });
@@ -19,4 +19,25 @@ test("RunEvent parser accepts the public event envelope", () => {
     visibility: "product",
   };
   assert.deepEqual(parseRunEvent(event), event);
+});
+
+test("RunEvent reducer deduplicates by sequence and preserves unknown events", () => {
+  const reducer = createRunEventReducer();
+  const first = {
+    id: "evt_1",
+    runId: "run_1",
+    sessionId: "session_1",
+    sequence: 1,
+    type: "run.created",
+    timestamp: "2026-05-31T00:00:00.000Z",
+    payload: {},
+    visibility: "product",
+  };
+  reducer.reduce(first);
+  reducer.reduce({ ...first, id: "evt_duplicate" });
+  reducer.reduce({ unexpected: true });
+  const finalState = reducer.reduce({ ...first, id: "evt_2", sequence: 2, type: "run.completed" });
+  assert.equal(finalState.events.length, 2);
+  assert.equal(finalState.unknownEvents.length, 1);
+  assert.equal(finalState.completed, true);
 });

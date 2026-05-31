@@ -1,3 +1,17 @@
+import type {
+  AgentPackageVersionSource,
+  AgentRunResponse,
+  AgentSessionResponse,
+  ConfirmationResult,
+  CreateAgentRunRequest,
+  CreateAgentSessionRequest,
+  JsonObject,
+  PermissionExplainRequest,
+  ProductIntegrationManifest,
+  ReleaseAgentPackageRequest,
+  RunPermissionBoundaryView,
+  ToolDefinition
+} from "../contracts/index.js";
 import { WaggleAPIError } from "../errors/index.js";
 
 export interface WaggleClientOptions {
@@ -11,12 +25,75 @@ export interface WaggleClientOptions {
   logLevel?: "silent" | "error" | "warn" | "info" | "debug";
 }
 
+export interface WaggleCompatibilityResponse {
+  waggleVersion: string;
+  apiVersion: string;
+  protocolVersion: string;
+  protocolSha?: string;
+  recommendedSdk: string;
+  supportedSdkRanges?: readonly string[];
+  status?: "compatible" | "incompatible" | "unknown";
+}
+
 export interface WaggleClient {
-  readonly health: { get(): Promise<unknown> };
+  readonly health: { get(): Promise<JsonObject> };
+  readonly compatibility: { get(): Promise<WaggleCompatibilityResponse> };
+  readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject> };
+  readonly productIntegrations: {
+    create(manifest: ProductIntegrationManifest): Promise<JsonObject>;
+    get(productId: string): Promise<JsonObject>;
+    list(): Promise<JsonObject>;
+    verify(productId: string): Promise<JsonObject>;
+    disable(productId: string): Promise<JsonObject>;
+  };
+  readonly agentPackages: {
+    create(packageManifest: JsonObject): Promise<JsonObject>;
+    get(packageId: string): Promise<JsonObject>;
+    list(): Promise<JsonObject>;
+    createVersion(packageId: string, source: AgentPackageVersionSource): Promise<JsonObject>;
+    validateVersion(packageId: string, version: string): Promise<JsonObject>;
+    runEval(packageId: string, version: string, body?: JsonObject): Promise<JsonObject>;
+    release(packageId: string, version: string, body: ReleaseAgentPackageRequest): Promise<JsonObject>;
+    rollback(packageId: string, version: string, body?: JsonObject): Promise<JsonObject>;
+    deprecate(packageId: string, version: string, body?: JsonObject): Promise<JsonObject>;
+  };
+  readonly tools: {
+    list(): Promise<JsonObject>;
+    get(toolName: string): Promise<ToolDefinition>;
+    validate(tool: ToolDefinition): Promise<JsonObject>;
+    explainPermission(request: PermissionExplainRequest): Promise<JsonObject>;
+  };
+  readonly sessions: {
+    create(request: CreateAgentSessionRequest): Promise<AgentSessionResponse>;
+    get(sessionId: string): Promise<JsonObject>;
+    update(sessionId: string, patch: JsonObject): Promise<JsonObject>;
+    messages(sessionId: string): Promise<JsonObject>;
+    summary(sessionId: string): Promise<JsonObject>;
+    environment(sessionId: string): Promise<JsonObject>;
+    runs(sessionId: string): Promise<JsonObject>;
+    sessionWorld(sessionId: string): Promise<JsonObject>;
+    compact(sessionId: string, body?: JsonObject): Promise<JsonObject>;
+    close(sessionId: string, body?: JsonObject): Promise<JsonObject>;
+  };
   readonly runs: {
-    get(runId: string): Promise<unknown>;
-    runPermissionBoundary(runId: string): Promise<unknown>;
-    confirm(runId: string, body: unknown): Promise<unknown>;
+    create(request: CreateAgentRunRequest): Promise<AgentRunResponse>;
+    get(runId: string): Promise<JsonObject>;
+    cancel(runId: string, body?: JsonObject): Promise<JsonObject>;
+    events(runId: string): Promise<JsonObject>;
+    trace(runId: string): Promise<JsonObject>;
+    audit(runId: string): Promise<JsonObject>;
+    toolCalls(runId: string): Promise<JsonObject>;
+    permissionDecisions(runId: string): Promise<JsonObject>;
+    runPermissionBoundary(runId: string): Promise<RunPermissionBoundaryView>;
+    confirm(runId: string, body: ConfirmationResult): Promise<JsonObject>;
+  };
+  readonly explain: {
+    permission(request: PermissionExplainRequest): Promise<JsonObject>;
+    runPermissionBoundary(request: JsonObject): Promise<JsonObject>;
+    sandbox(request: JsonObject): Promise<JsonObject>;
+    scheduler(request: JsonObject): Promise<JsonObject>;
+    sessionWorld(request: JsonObject): Promise<JsonObject>;
+    toolCall(request: JsonObject): Promise<JsonObject>;
   };
 }
 
@@ -25,25 +102,92 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
   if (!fetchImpl) throw new WaggleAPIError("fetch is not available", { status: 0 });
   const baseUrl = options.baseUrl.replace(/\/$/, "");
 
-  async function request(path: string, init: RequestInit = {}): Promise<unknown> {
-    const headers = new Headers(init.headers);
+  async function request<TResponse>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<TResponse> {
+    const headers = new Headers();
     headers.set("accept", "application/json");
-    if (init.body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
+    if (body !== undefined) headers.set("content-type", "application/json");
     if (options.auth?.type === "bearer") headers.set("authorization", `Bearer ${options.auth.token}`);
     if (options.userAgent) headers.set("user-agent", options.userAgent);
 
-    const response = await fetchImpl(`${baseUrl}${path}`, { ...init, headers });
+    const init: RequestInit = { method, headers };
+    if (body !== undefined) init.body = JSON.stringify(body);
+
+    const response = await fetchImpl(`${baseUrl}${path}`, init);
     if (!response.ok) throw new WaggleAPIError(`Waggle API request failed: ${response.status}`, { status: response.status });
-    if (response.status === 204) return undefined;
-    return response.json() as Promise<unknown>;
+    if (response.status === 204) return undefined as TResponse;
+    return response.json() as Promise<TResponse>;
   }
 
+  const get = <TResponse>(path: string): Promise<TResponse> => request<TResponse>("GET", path);
+  const post = <TResponse>(path: string, body?: unknown): Promise<TResponse> => request<TResponse>("POST", path, body);
+  const patch = <TResponse>(path: string, body: unknown): Promise<TResponse> => request<TResponse>("PATCH", path, body);
+
   return {
-    health: { get: () => request("/waggle/v1/health") },
+    health: { get: () => get<JsonObject>("/waggle/v1/health") },
+    compatibility: { get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility") },
+    protocol: {
+      get: () => get<JsonObject>("/waggle/v1/protocol"),
+      openapi: () => get<JsonObject>("/waggle/v1/openapi.json"),
+    },
+    productIntegrations: {
+      create: (manifest) => post<JsonObject>("/waggle/v1/product-integrations", manifest),
+      get: (productId) => get<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}`),
+      list: () => get<JsonObject>("/waggle/v1/product-integrations"),
+      verify: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/verify`),
+      disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
+    },
+    agentPackages: {
+      create: (packageManifest) => post<JsonObject>("/waggle/v1/packages", packageManifest),
+      get: (packageId) => get<JsonObject>(`/waggle/v1/packages/${encode(packageId)}`),
+      list: () => get<JsonObject>("/waggle/v1/packages"),
+      createVersion: (packageId, source) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions`, source),
+      validateVersion: (packageId, version) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/validate`),
+      runEval: (packageId, version, body) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/eval`, body),
+      release: (packageId, version, body) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/release`, body),
+      rollback: (packageId, version, body) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/rollback`, body),
+      deprecate: (packageId, version, body) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/deprecate`, body),
+    },
+    tools: {
+      list: () => get<JsonObject>("/waggle/v1/tools"),
+      get: (toolName) => get<ToolDefinition>(`/waggle/v1/tools/${encode(toolName)}`),
+      validate: (tool) => post<JsonObject>("/waggle/v1/tools/validate", tool),
+      explainPermission: (permissionRequest) => post<JsonObject>("/waggle/v1/tools/explain-permission", permissionRequest),
+    },
+    sessions: {
+      create: (sessionRequest) => post<AgentSessionResponse>("/waggle/v1/sessions", sessionRequest),
+      get: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}`),
+      update: (sessionId, sessionPatch) => patch<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}`, sessionPatch),
+      messages: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/messages`),
+      summary: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/summary`),
+      environment: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/environment`),
+      runs: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/runs`),
+      sessionWorld: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/session-world`),
+      compact: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/compact`, body),
+      close: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/close`, body),
+    },
     runs: {
-      get: (runId) => request(`/waggle/v1/runs/${encodeURIComponent(runId)}`),
-      runPermissionBoundary: (runId) => request(`/waggle/v1/runs/${encodeURIComponent(runId)}/run-permission-boundary`),
-      confirm: (runId, body) => request(`/waggle/v1/runs/${encodeURIComponent(runId)}/confirmations`, { method: "POST", body: JSON.stringify(body) }),
+      create: (runRequest) => post<AgentRunResponse>(`/waggle/v1/sessions/${encode(runRequest.sessionId)}/runs`, runRequest),
+      get: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}`),
+      cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
+      events: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/events`),
+      trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
+      audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
+      toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
+      permissionDecisions: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permission-decisions`),
+      runPermissionBoundary: (runId) => get<RunPermissionBoundaryView>(`/waggle/v1/runs/${encode(runId)}/run-permission-boundary`),
+      confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations`, body),
+    },
+    explain: {
+      permission: (permissionRequest) => post<JsonObject>("/waggle/v1/dev/explain/permission", permissionRequest),
+      runPermissionBoundary: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/run-permission-boundary", explainRequest),
+      sandbox: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/sandbox", explainRequest),
+      scheduler: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/scheduler", explainRequest),
+      sessionWorld: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/session-world", explainRequest),
+      toolCall: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/tool-call", explainRequest),
     },
   };
+}
+
+function encode(value: string): string {
+  return encodeURIComponent(value);
 }
