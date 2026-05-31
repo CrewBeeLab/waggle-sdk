@@ -45,11 +45,16 @@
       "types": "./dist/errors/index.d.ts",
       "import": "./dist/errors/index.js"
     },
+    "./product-positioning": {
+      "types": "./dist/product-positioning/index.d.ts",
+      "import": "./dist/product-positioning/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": ["dist", "README.md", "LICENSE"],
   "scripts": {
-    "check": "npm run typecheck && npm test && npm run test:contract",
+    "check": "npm run verify:imports && npm run typecheck && npm test && npm run test:contract",
+    "verify:imports": "node scripts/verify-no-core-imports.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "build": "tsc -p tsconfig.json",
     "test": "node --test test/unit/*.test.mjs",

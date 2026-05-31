@@ -7,7 +7,7 @@ test("RunEvent parser preserves unknown events without throwing", () => {
   assert.deepEqual(parseRunEvent({ unexpected: true }), { type: "unknown", raw: { unexpected: true } });
 });
 
-test("RunEvent parser accepts v0.7 event envelope", () => {
+test("RunEvent parser accepts the public event envelope", () => {
   const event = {
     id: "evt_1",
     runId: "run_1",

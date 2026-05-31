@@ -16,15 +16,66 @@ export function okReport(): ValidationReport {
 }
 
 export function validateProductIntegrationManifest(value: unknown): ValidationReport {
-  return validateObjectWithSchemaVersion(value, "waggle.product-integration.v0.7", "product-integration");
+  const base = validateObject(value, "product-integration");
+  if (!base.ok) return base;
+  const record = asRecord(value);
+  const toolProvider = asRecord(record.toolProvider);
+  const confirmationBridge = asRecord(record.confirmationBridge);
+  const dataBoundary = asRecord(record.dataBoundary);
+  const diagnostics: ValidationDiagnostic[] = [];
+
+  if (!isNonEmptyString(record.productId)) diagnostics.push(errorDiagnostic("WAGGLE_PRODUCT_INTEGRATION_PRODUCT_ID", "$.productId", "ProductIntegration productId must be a non-empty string."));
+  if (!toolProvider || !isStringArray(toolProvider.allowedToolNamespaces)) diagnostics.push(errorDiagnostic("WAGGLE_PRODUCT_INTEGRATION_TOOL_NAMESPACE", "$.toolProvider.allowedToolNamespaces", "ProductIntegration must declare controlled tool namespaces."));
+  if (confirmationBridge?.type !== "product_owned") diagnostics.push(errorDiagnostic("WAGGLE_PRODUCT_INTEGRATION_CONFIRMATION", "$.confirmationBridge.type", "Production ProductIntegration confirmation must be product_owned."));
+  if (dataBoundary?.businessDatabaseOwner !== "product_backend") diagnostics.push(errorDiagnostic("WAGGLE_PRODUCT_BACKEND_OWNER", "$.dataBoundary.businessDatabaseOwner", "Product Backend must own business database."));
+  if (dataBoundary?.finalBusinessWriteOwner !== "product_backend") diagnostics.push(errorDiagnostic("WAGGLE_FINAL_WRITE_OWNER", "$.dataBoundary.finalBusinessWriteOwner", "Product Backend must own final business writes."));
+  if (dataBoundary?.productCredentialVisibility !== "tool_proxy_only") diagnostics.push(errorDiagnostic("WAGGLE_CREDENTIAL_BOUNDARY", "$.dataBoundary.productCredentialVisibility", "Product credentials must remain at Tool Proxy/Product Backend boundary."));
+  if (dataBoundary?.waggleMayStoreBusinessObjects !== false) diagnostics.push(errorDiagnostic("WAGGLE_BUSINESS_OBJECT_STORAGE", "$.dataBoundary.waggleMayStoreBusinessObjects", "Waggle must not store product business objects."));
+
+  return reportFromDiagnostics(diagnostics);
 }
 
 export function validateAgentPackageManifest(value: unknown): ValidationReport {
-  return validateObjectWithSchemaVersion(value, "waggle.agent-package.v0.7", "agent-package");
+  const base = validateObject(value, "agent-package");
+  if (!base.ok) return base;
+  const record = asRecord(value);
+  const policy = asRecord(record.policy);
+  const toolManifest = asRecord(record.toolManifest);
+  const diagnostics: ValidationDiagnostic[] = [];
+
+  if (record.kind !== "AgentPackage") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_KIND", "$.kind", "AgentPackage kind must be AgentPackage."));
+  if (!isNonEmptyString(record.packageId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_ID", "$.packageId", "AgentPackage packageId must be a non-empty string."));
+  if (!isNonEmptyString(record.version)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_VERSION", "$.version", "AgentPackage version must be a non-empty string."));
+  if (hasForbiddenAgentPackageKey(record)) diagnostics.push(errorDiagnostic("WAGGLE_FORBIDDEN_AGENT_PACKAGE_PATTERN", "$", "AgentPackage must not use agentId/mode or allowedAgents/allowedModes."));
+  if (!isStringArray(toolManifest.allowedTools) || toolManifest.allowedTools.length === 0) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TOOLS", "$.toolManifest.allowedTools", "AgentPackage must declare toolManifest.allowedTools."));
+  if (policy?.defaultDecision !== "deny") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_DENY", "$.policy.defaultDecision", "AgentPackage policy must default to deny."));
+  if (policy?.noSelfModification !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_SELF_AUTH", "$.policy.noSelfModification", "AgentPackage must not self-modify or self-authorize."));
+  if (policy?.requiresUserConfirmationForBusinessWrites !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_CONFIRM_WRITES", "$.policy.requiresUserConfirmationForBusinessWrites", "Business writes must require product/user confirmation."));
+  if (policy?.longTermMemoryWrites !== "proposal_only") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_MEMORY", "$.policy.longTermMemoryWrites", "Long-term memory writes must be proposal_only."));
+  if (!isRecord(record.memoryScope)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_MEMORY_SCOPE", "$.memoryScope", "AgentPackage must define memoryScope."));
+  if (!isStringArray(record.traceEvents) || record.traceEvents.length === 0) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TRACE_EVENTS", "$.traceEvents", "AgentPackage must define traceEvents."));
+  if (!Array.isArray(record.evals) || record.evals.length === 0) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_EVALS", "$.evals", "AgentPackage must include eval references."));
+
+  return reportFromDiagnostics(diagnostics);
 }
 
 export function validateToolDefinition(value: unknown): ValidationReport {
-  return validateObjectWithSchemaVersion(value, "waggle.tool.v0.7", "tool-definition");
+  const base = validateObject(value, "tool-definition");
+  if (!base.ok) return base;
+  const record = asRecord(value);
+  const diagnostics: ValidationDiagnostic[] = [];
+  const name = typeof record.name === "string" ? record.name : "";
+  const effect = typeof record.effect === "string" ? record.effect : "";
+  const riskLevel = typeof record.riskLevel === "string" ? record.riskLevel : "";
+
+  if (!isNonEmptyString(record.name)) diagnostics.push(errorDiagnostic("WAGGLE_TOOL_NAME", "$.name", "ToolDefinition name must be a non-empty string."));
+  if (validateNoForbiddenToolPatterns(name).ok === false) diagnostics.push(errorDiagnostic("WAGGLE_FORBIDDEN_TOOL_PATTERN", "$.name", "Forbidden broad tool pattern detected."));
+  if (record.toolProxyRequired !== true) diagnostics.push(errorDiagnostic("WAGGLE_TOOL_PROXY_REQUIRED", "$.toolProxyRequired", "All runtime tool calls must go through Tool Proxy."));
+  if (record.directBusinessWrite !== false) diagnostics.push(errorDiagnostic("WAGGLE_TOOL_DIRECT_BUSINESS_WRITE", "$.directBusinessWrite", "ToolDefinition must not grant direct business writes by Agent."));
+  if (requiresConfirmation(riskLevel, effect) && record.confirmationRequired !== true) diagnostics.push(errorDiagnostic("WAGGLE_TOOL_CONFIRMATION", "$.confirmationRequired", "High-risk, system, write, and destructive tools require confirmation."));
+  if (requiresIdempotency(effect) && record.idempotencyRequired !== true) diagnostics.push(errorDiagnostic("WAGGLE_TOOL_IDEMPOTENCY", "$.idempotencyRequired", "Write, destructive, and system tools require idempotency."));
+
+  return reportFromDiagnostics(diagnostics);
 }
 
 export function validateRunEvent(value: unknown): ValidationReport {
@@ -56,14 +107,13 @@ export function validateNoForbiddenAgentPackagePatterns(value: string): Validati
 }
 
 export function validateNoForbiddenToolPatterns(value: string): ValidationReport {
-  return /product\.api\.call|execute_anything|manage_everything|raw_sql/.test(value)
+  return /product\.api\.call|execute_anything|manage_everything|raw_sql|http\.fetch_any|arbitrary[_ -]?url[_ -]?fetch|fetch[_ -]?any[_ -]?url/i.test(value)
     ? errorReport("WAGGLE_FORBIDDEN_TOOL_PATTERN", "$", "Forbidden broad tool pattern detected.")
     : okReport();
 }
 
-function validateObjectWithSchemaVersion(value: unknown, schemaVersion: string, codePrefix: string): ValidationReport {
+function validateObject(value: unknown, codePrefix: string): ValidationReport {
   if (!isRecord(value)) return errorReport(`WAGGLE_${codePrefix.toUpperCase()}_NOT_OBJECT`, "$", "Expected an object manifest.");
-  if (value.schemaVersion !== schemaVersion) return errorReport(`WAGGLE_${codePrefix.toUpperCase()}_SCHEMA_VERSION`, "$.schemaVersion", `Expected schemaVersion ${schemaVersion}.`);
   return okReport();
 }
 
@@ -75,10 +125,42 @@ function hasLiteral(value: unknown, key: string, expected: string): boolean {
   return isRecord(value) && value[key] === expected;
 }
 
+function asRecord(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every(isNonEmptyString);
+}
+
+function hasForbiddenAgentPackageKey(value: Record<string, unknown>): boolean {
+  return "agentId" in value || "mode" in value || "allowedAgents" in value || "allowedModes" in value;
+}
+
+function requiresConfirmation(riskLevel: string, effect: string): boolean {
+  return riskLevel === "high" || riskLevel === "critical" || riskLevel === "system" || effect === "write" || effect === "destructive" || effect === "system";
+}
+
+function requiresIdempotency(effect: string): boolean {
+  return effect === "write" || effect === "destructive" || effect === "system";
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function errorReport(code: string, path: string, message: string): ValidationReport {
-  return { ok: false, diagnostics: [{ level: "error", code, path, message }] };
+  return { ok: false, diagnostics: [errorDiagnostic(code, path, message)] };
+}
+
+function errorDiagnostic(code: string, path: string, message: string): ValidationDiagnostic {
+  return { level: "error", code, path, message };
+}
+
+function reportFromDiagnostics(diagnostics: ValidationDiagnostic[]): ValidationReport {
+  return { ok: diagnostics.length === 0, diagnostics };
 }
