@@ -12,12 +12,6 @@ importers:
         specifier: ^5.9.0
         version: 5.9.3
 
-  packages/sdk:
-    devDependencies:
-      typescript:
-        specifier: ^5.9.0
-        version: 5.9.3
-
 packages:
 
   typescript@5.9.3:
