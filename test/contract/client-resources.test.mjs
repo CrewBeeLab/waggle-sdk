@@ -111,7 +111,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.productIntegrations.verify("sample-product");
   await client.agentPackages.validateVersion("sample.assistant", "1.0.0");
   await client.sessions.sessionWorld("session_1");
-  await client.runs.create({ sessionId: "session_1", input: {} });
+  await client.runs.create({ sessionId: "session_1", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
   await client.runs.runPermissionBoundary("run_1");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
@@ -132,6 +132,9 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/runs/run_1/confirm",
     "POST /waggle/v1/explain/tool-call",
   ]);
+  const createRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/sessions/session_1/runs").body);
+  assert.deepEqual(createRunBody.model, { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } });
+  assert.equal("apiKey" in createRunBody.model, false);
 });
 
 test("SDK transport maps API status and protocol errors to typed errors", async () => {

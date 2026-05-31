@@ -6,6 +6,20 @@ export interface PackageRef {
   version: string;
 }
 
+export interface ModelCredentialRef {
+  kind: "env" | "secret_store" | "product_integration";
+  ref: string;
+  productId?: string;
+}
+
+export interface ModelSelection {
+  providerId: string;
+  model: string;
+  baseUrl?: string;
+  credentialRef?: ModelCredentialRef;
+  thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
+}
+
 export interface RunEvent {
   id: string;
   runId: string;
@@ -322,6 +336,7 @@ export interface CreateAgentRunRequest {
   sessionId: string;
   input: JsonObject;
   contextPatch?: JsonObject;
+  model?: ModelSelection;
   runOptions?: {
     stream?: boolean;
     idempotencyKey?: string;
