@@ -1,7 +1,98 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { sdkCompatibility } from "../../dist/index.js";
 import { createWaggleClient } from "../../dist/client/index.js";
+import { waggleClientResourceRoutes } from "../../dist/client/resource-routes.js";
+import {
+  WaggleAPIConnectionError,
+  WaggleAPIConnectionTimeoutError,
+  WaggleAPIError,
+  WaggleAuthenticationError,
+  WaggleBoundaryExpiredError,
+  WaggleConflictError,
+  WaggleNotFoundError,
+  WagglePermissionDeniedError,
+  WaggleRateLimitError,
+  WaggleToolProviderError,
+  WaggleValidationError,
+} from "../../dist/errors/index.js";
+
+test("SDK client publishes resource route metadata for drift checks", () => {
+  const routeKeys = new Set(waggleClientResourceRoutes.map((route) => `${route.method} ${route.path}`));
+  assert.ok(routeKeys.has("GET /waggle/v1/compatibility"));
+  assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
+  assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
+  assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
+});
+
+test("SDK compatibility metadata is concrete and client can evaluate server compatibility", async () => {
+  assert.match(sdkCompatibility.generatedFromProtocolSha, /^[a-f0-9]{64}$/);
+
+  const compatibleFetch = async () => jsonResponse({
+    waggleVersion: "0.7.0",
+    apiVersion: "waggle.v1",
+    protocolVersion: "waggle.v1alpha7",
+    protocolSha: sdkCompatibility.generatedFromProtocolSha,
+    recommendedSdk: "^0.7.0",
+    supportedSdkRanges: ["^0.7.0"],
+    status: "compatible"
+  }, 200);
+  const compatibleClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: compatibleFetch, maxRetries: 0 });
+  assert.deepEqual(await compatibleClient.compatibility.check(), {
+    compatible: true,
+    server: await compatibleClient.compatibility.get(),
+    sdk: sdkCompatibility,
+    issues: [],
+    warnings: []
+  });
+
+  const incompatibleFetch = async () => jsonResponse({
+    waggleVersion: "0.7.0",
+    apiVersion: "waggle.v1",
+    protocolVersion: "waggle.v1alpha7",
+    protocolSha: "0".repeat(64),
+    recommendedSdk: "^0.8.0",
+    supportedSdkRanges: ["^0.8.0"],
+    status: "compatible"
+  }, 200);
+  const incompatibleClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: incompatibleFetch, maxRetries: 0 });
+  const incompatible = await incompatibleClient.compatibility.check();
+  assert.equal(incompatible.compatible, false);
+  assert.ok(incompatible.issues.some((issue) => issue.includes("SDK version")));
+  assert.ok(incompatible.issues.some((issue) => issue.includes("protocol SHA mismatch")));
+
+  const versionMismatchFetch = async () => jsonResponse({
+    waggleVersion: "0.7.0",
+    apiVersion: "waggle.v2",
+    protocolVersion: "waggle.v2alpha1",
+    protocolSha: sdkCompatibility.generatedFromProtocolSha,
+    recommendedSdk: "^0.7.0",
+    supportedSdkRanges: ["^0.7.0"],
+    status: "compatible"
+  }, 200);
+  const versionMismatchClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: versionMismatchFetch, maxRetries: 0 });
+  const versionMismatch = await versionMismatchClient.compatibility.check();
+  assert.equal(versionMismatch.compatible, false);
+  assert.ok(versionMismatch.issues.some((issue) => issue.includes("unsupported API version")));
+  assert.ok(versionMismatch.issues.some((issue) => issue.includes("unsupported protocol version")));
+
+  const missingShaFetch = async () => jsonResponse({
+    waggleVersion: "0.7.0",
+    apiVersion: "waggle.v1",
+    protocolVersion: "waggle.v1alpha7",
+    recommendedSdk: "^0.7.0",
+    supportedSdkRanges: ["^0.7.0"],
+    status: "compatible"
+  }, 200);
+  const missingShaClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: missingShaFetch, maxRetries: 0 });
+  const missingSha = await missingShaClient.compatibility.check();
+  assert.equal(missingSha.compatible, true);
+  assert.ok(missingSha.warnings.some((warning) => warning.includes("protocolSha")));
+
+  const looseSha = await incompatibleClient.compatibility.check({ strictProtocolSha: false });
+  assert.equal(looseSha.issues.some((issue) => issue.includes("protocol SHA mismatch")), false);
+});
 
 test("SDK client exposes current resource namespaces and routes", async () => {
   const calls = [];
@@ -36,6 +127,93 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/sessions/session_1/runs",
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
     "POST /waggle/v1/runs/run_1/confirm",
-    "POST /waggle/v1/dev/explain/tool-call",
+    "POST /waggle/v1/explain/tool-call",
   ]);
 });
+
+test("SDK transport maps API status and protocol errors to typed errors", async () => {
+  const cases = [
+    { status: 400, body: { error: "invalid_request" }, expected: WaggleValidationError },
+    { status: 401, body: { error: "unauthenticated" }, expected: WaggleAuthenticationError },
+    { status: 403, body: { error: "permission_denied" }, expected: WagglePermissionDeniedError },
+    { status: 403, body: { error: "boundary_expired" }, expected: WaggleBoundaryExpiredError },
+    { status: 404, body: { error: "run_not_found" }, expected: WaggleNotFoundError },
+    { status: 409, body: { error: "idempotency_conflict" }, expected: WaggleConflictError },
+    { status: 429, body: { error: "rate_limited" }, expected: WaggleRateLimitError },
+    { status: 502, body: { error: "tool_provider_unavailable" }, expected: WaggleToolProviderError },
+    { status: 503, body: { error: "runtime_unavailable" }, expected: WaggleAPIError },
+  ];
+
+  for (const item of cases) {
+    const fetch = async () => jsonResponse(item.body, item.status);
+    const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+
+    await assert.rejects(() => client.health.get(), (error) => {
+      assert.ok(error instanceof item.expected, `expected ${item.expected.name} for ${item.status}`);
+      if (error instanceof WaggleAPIError) {
+        assert.equal(error.status, item.status);
+        assert.equal(error.code, item.body.error);
+        assert.deepEqual(error.responseBody, item.body);
+      }
+      return true;
+    });
+  }
+});
+
+test("SDK transport times out and surfaces explicit aborts as connection errors", async () => {
+  const timeoutFetch = async (_url, init = {}) => {
+    await new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+    });
+  };
+  const timeoutClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: timeoutFetch, timeout: 5, maxRetries: 0 });
+  await assert.rejects(() => timeoutClient.health.get(), WaggleAPIConnectionTimeoutError);
+
+  const controller = new AbortController();
+  let abortCalls = 0;
+  const abortFetch = async (_url, init = {}) => {
+    abortCalls += 1;
+    await new Promise((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal.reason), { once: true });
+      controller.abort(new Error("user aborted"));
+    });
+  };
+  const abortClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: abortFetch, signal: controller.signal, maxRetries: 2, retryDelayMs: 0 });
+  await assert.rejects(() => abortClient.health.get(), WaggleAPIConnectionError);
+  assert.equal(abortCalls, 1);
+});
+
+test("SDK transport retries only retry-safe requests", async () => {
+  let getCalls = 0;
+  const retryingGetFetch = async () => {
+    getCalls += 1;
+    if (getCalls === 1) return jsonResponse({ error: "runtime_unavailable" }, 503);
+    return jsonResponse({ ok: true }, 200);
+  };
+  const getClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: retryingGetFetch, maxRetries: 1, retryDelayMs: 0 });
+  assert.deepEqual(await getClient.health.get(), { ok: true });
+  assert.equal(getCalls, 2);
+
+  let postCalls = 0;
+  const nonIdempotentPostFetch = async () => {
+    postCalls += 1;
+    return jsonResponse({ error: "runtime_unavailable" }, 503);
+  };
+  const postClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: nonIdempotentPostFetch, maxRetries: 2, retryDelayMs: 0 });
+  await assert.rejects(() => postClient.explain.toolCall({ runId: "run_1", toolName: "sample.resources.search" }), WaggleAPIError);
+  assert.equal(postCalls, 1);
+
+  let idempotentPostCalls = 0;
+  const idempotentPostFetch = async () => {
+    idempotentPostCalls += 1;
+    if (idempotentPostCalls === 1) return jsonResponse({ error: "idempotency_conflict" }, 409);
+    return jsonResponse({ ok: true }, 200);
+  };
+  const idempotentPostClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: idempotentPostFetch, maxRetries: 1, retryDelayMs: 0 });
+  assert.deepEqual(await idempotentPostClient.explain.toolCall({ runId: "run_1", toolName: "sample.resources.search", idempotencyKey: "idem_1" }), { ok: true });
+  assert.equal(idempotentPostCalls, 2);
+});
+
+function jsonResponse(body, status) {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}

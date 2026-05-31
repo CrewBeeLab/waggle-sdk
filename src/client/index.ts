@@ -12,17 +12,27 @@ import type {
   RunPermissionBoundaryView,
   ToolDefinition
 } from "../contracts/index.js";
+import { sdkCompatibility, type WaggleSdkCompatibility } from "../internal/compatibility.js";
 import { createWaggleClientTransport } from "./client-transport.js";
+
+export { waggleClientResourceRoutes } from "./resource-routes.js";
+export type { WaggleClientResourceRoute, WaggleClientRouteMethod } from "./resource-routes.js";
 
 export interface WaggleClientOptions {
   baseUrl: string;
   auth?: { type: "bearer"; token: string } | { type: "none" };
   fetch?: typeof globalThis.fetch;
+  signal?: AbortSignal;
   timeout?: number;
   maxRetries?: number;
+  retryDelayMs?: number;
   responseStyle?: "data";
   userAgent?: string;
   logLevel?: "silent" | "error" | "warn" | "info" | "debug";
+}
+
+export interface WaggleCompatibilityCheckOptions {
+  readonly strictProtocolSha?: boolean;
 }
 
 export interface WaggleCompatibilityResponse {
@@ -35,9 +45,17 @@ export interface WaggleCompatibilityResponse {
   status?: "compatible" | "incompatible" | "unknown";
 }
 
+export interface WaggleCompatibilityCheckResult {
+  readonly compatible: boolean;
+  readonly server: WaggleCompatibilityResponse;
+  readonly sdk: WaggleSdkCompatibility;
+  readonly issues: readonly string[];
+  readonly warnings: readonly string[];
+}
+
 export interface WaggleClient {
   readonly health: { get(): Promise<JsonObject> };
-  readonly compatibility: { get(): Promise<WaggleCompatibilityResponse> };
+  readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
   readonly productIntegrations: {
     create(manifest: ProductIntegrationManifest): Promise<JsonObject>;
@@ -105,7 +123,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
 
   return {
     health: { get: () => get<JsonObject>("/waggle/v1/health") },
-    compatibility: { get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility") },
+    compatibility: {
+      get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"),
+      check: async (checkOptions) => evaluateCompatibility(await get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"), checkOptions),
+    },
     protocol: {
       get: () => get<JsonObject>("/waggle/v1/protocol"),
       openapi: () => get<JsonObject>("/waggle/v1/openapi.json"),
@@ -160,16 +181,77 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirm`, body),
     },
     explain: {
-      permission: (permissionRequest) => post<JsonObject>("/waggle/v1/dev/explain/permission", permissionRequest),
-      runPermissionBoundary: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/run-permission-boundary", explainRequest),
-      sandbox: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/sandbox", explainRequest),
-      scheduler: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/scheduler", explainRequest),
-      sessionWorld: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/session-world", explainRequest),
-      toolCall: (explainRequest) => post<JsonObject>("/waggle/v1/dev/explain/tool-call", explainRequest),
+      permission: (permissionRequest) => post<JsonObject>("/waggle/v1/explain/permission", permissionRequest),
+      runPermissionBoundary: (explainRequest) => post<JsonObject>("/waggle/v1/explain/run-permission-boundary", explainRequest),
+      sandbox: (explainRequest) => post<JsonObject>("/waggle/v1/explain/sandbox", explainRequest),
+      scheduler: (explainRequest) => post<JsonObject>("/waggle/v1/explain/scheduler", explainRequest),
+      sessionWorld: (explainRequest) => post<JsonObject>("/waggle/v1/explain/session-world", explainRequest),
+      toolCall: (explainRequest) => post<JsonObject>("/waggle/v1/explain/tool-call", explainRequest),
     },
   };
 }
 
 function encode(value: string): string {
   return encodeURIComponent(value);
+}
+
+function evaluateCompatibility(server: WaggleCompatibilityResponse, options: WaggleCompatibilityCheckOptions = {}): WaggleCompatibilityCheckResult {
+  const issues: string[] = [];
+  const warnings: string[] = [];
+
+  if (server.status === "incompatible") issues.push("server reported incompatible status");
+  if (!includesString(sdkCompatibility.supportedApiVersions, server.apiVersion)) issues.push(`unsupported API version: ${server.apiVersion}`);
+  if (!includesString(sdkCompatibility.supportedProtocolVersions, server.protocolVersion)) issues.push(`unsupported protocol version: ${server.protocolVersion}`);
+  if (server.supportedSdkRanges !== undefined && !server.supportedSdkRanges.some((range) => versionSatisfiesRange(sdkCompatibility.sdkVersion, range))) {
+    issues.push(`SDK version ${sdkCompatibility.sdkVersion} is outside server supported ranges: ${server.supportedSdkRanges.join(", ")}`);
+  }
+  if (server.protocolSha === undefined) {
+    warnings.push("server did not expose protocolSha");
+  } else if (options.strictProtocolSha !== false && server.protocolSha !== sdkCompatibility.generatedFromProtocolSha) {
+    issues.push(`protocol SHA mismatch: server=${server.protocolSha} sdk=${sdkCompatibility.generatedFromProtocolSha}`);
+  }
+
+  return { compatible: issues.length === 0, server, sdk: sdkCompatibility, issues, warnings };
+}
+
+function versionSatisfiesRange(version: string, range: string): boolean {
+  if (range === version) return true;
+  if (range.endsWith(".x")) return version.startsWith(`${range.slice(0, -1)}`);
+  if (range.startsWith("^")) return versionSatisfiesCaretRange(version, range.slice(1));
+  return false;
+}
+
+function includesString(values: readonly string[], value: string): boolean {
+  return values.includes(value);
+}
+
+function versionSatisfiesCaretRange(version: string, lowerBound: string): boolean {
+  const parsedVersion = parseSemver(version);
+  const parsedLowerBound = parseSemver(lowerBound);
+  if (parsedVersion === undefined || parsedLowerBound === undefined) return false;
+  if (compareSemver(parsedVersion, parsedLowerBound) < 0) return false;
+  const upperBound = parsedLowerBound.major === 0
+    ? { major: 0, minor: parsedLowerBound.minor + 1, patch: 0 }
+    : { major: parsedLowerBound.major + 1, minor: 0, patch: 0 };
+  return compareSemver(parsedVersion, upperBound) < 0;
+}
+
+interface ParsedSemver {
+  readonly major: number;
+  readonly minor: number;
+  readonly patch: number;
+}
+
+function parseSemver(value: string): ParsedSemver | undefined {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(value);
+  if (match === null) return undefined;
+  const [, major, minor, patch] = match;
+  if (major === undefined || minor === undefined || patch === undefined) return undefined;
+  return { major: Number(major), minor: Number(minor), patch: Number(patch) };
+}
+
+function compareSemver(left: ParsedSemver, right: ParsedSemver): number {
+  if (left.major !== right.major) return left.major - right.major;
+  if (left.minor !== right.minor) return left.minor - right.minor;
+  return left.patch - right.patch;
 }
