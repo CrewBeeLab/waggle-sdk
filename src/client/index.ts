@@ -12,7 +12,7 @@ import type {
   RunPermissionBoundaryView,
   ToolDefinition
 } from "../contracts/index.js";
-import { WaggleAPIError } from "../errors/index.js";
+import { createWaggleClientTransport } from "./client-transport.js";
 
 export interface WaggleClientOptions {
   baseUrl: string;
@@ -38,7 +38,7 @@ export interface WaggleCompatibilityResponse {
 export interface WaggleClient {
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse> };
-  readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject> };
+  readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
   readonly productIntegrations: {
     create(manifest: ProductIntegrationManifest): Promise<JsonObject>;
     get(productId: string): Promise<JsonObject>;
@@ -98,29 +98,10 @@ export interface WaggleClient {
 }
 
 export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
-  const fetchImpl = options.fetch ?? globalThis.fetch;
-  if (!fetchImpl) throw new WaggleAPIError("fetch is not available", { status: 0 });
-  const baseUrl = options.baseUrl.replace(/\/$/, "");
-
-  async function request<TResponse>(method: "GET" | "POST" | "PATCH", path: string, body?: unknown): Promise<TResponse> {
-    const headers = new Headers();
-    headers.set("accept", "application/json");
-    if (body !== undefined) headers.set("content-type", "application/json");
-    if (options.auth?.type === "bearer") headers.set("authorization", `Bearer ${options.auth.token}`);
-    if (options.userAgent) headers.set("user-agent", options.userAgent);
-
-    const init: RequestInit = { method, headers };
-    if (body !== undefined) init.body = JSON.stringify(body);
-
-    const response = await fetchImpl(`${baseUrl}${path}`, init);
-    if (!response.ok) throw new WaggleAPIError(`Waggle API request failed: ${response.status}`, { status: response.status });
-    if (response.status === 204) return undefined as TResponse;
-    return response.json() as Promise<TResponse>;
-  }
-
-  const get = <TResponse>(path: string): Promise<TResponse> => request<TResponse>("GET", path);
-  const post = <TResponse>(path: string, body?: unknown): Promise<TResponse> => request<TResponse>("POST", path, body);
-  const patch = <TResponse>(path: string, body: unknown): Promise<TResponse> => request<TResponse>("PATCH", path, body);
+  const transport = createWaggleClientTransport(options);
+  const get = <TResponse>(path: string): Promise<TResponse> => transport.request<TResponse>("GET", path);
+  const post = <TResponse>(path: string, body?: unknown): Promise<TResponse> => transport.request<TResponse>("POST", path, body);
+  const patch = <TResponse>(path: string, body: unknown): Promise<TResponse> => transport.request<TResponse>("PATCH", path, body);
 
   return {
     health: { get: () => get<JsonObject>("/waggle/v1/health") },
@@ -128,6 +109,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
     protocol: {
       get: () => get<JsonObject>("/waggle/v1/protocol"),
       openapi: () => get<JsonObject>("/waggle/v1/openapi.json"),
+      schema: (name) => get<JsonObject>(`/waggle/v1/schemas/${encode(name)}.json`),
     },
     productIntegrations: {
       create: (manifest) => post<JsonObject>("/waggle/v1/product-integrations", manifest),
@@ -175,7 +157,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
       permissionDecisions: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permission-decisions`),
       runPermissionBoundary: (runId) => get<RunPermissionBoundaryView>(`/waggle/v1/runs/${encode(runId)}/run-permission-boundary`),
-      confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations`, body),
+      confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirm`, body),
     },
     explain: {
       permission: (permissionRequest) => post<JsonObject>("/waggle/v1/dev/explain/permission", permissionRequest),
