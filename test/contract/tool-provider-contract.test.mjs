@@ -32,3 +32,37 @@ test("tool-provider helpers require idempotency and construct ask/proposal resul
   assert.deepEqual(toolResult.ask("Needs confirmation", proposal), { status: "ask", reason: "Needs confirmation", businessEffectProposal: proposal });
   assert.deepEqual(toolResult.deny("Outside RunPermissionBoundary"), { status: "deny", reason: "Outside RunPermissionBoundary" });
 });
+
+test("tool-provider helper handles Waggle Tool Proxy request envelopes", async () => {
+  const tool = defineTool({
+    name: "sample.resources.search",
+    handler: (input, context) => {
+      assert.equal(context.runId, "run_1");
+      assert.equal(context.idempotencyKey, "idem_1");
+      return { matches: [{ query: input.query }] };
+    },
+  });
+  const provider = createToolProvider([tool], { serviceToken: "secret" });
+  const result = await provider.handleRequest({
+    headers: new Headers({ authorization: "Bearer secret" }),
+    body: JSON.stringify({
+      kind: "waggle.product_tool_call",
+      runId: "run_1",
+      sessionId: "session_1",
+      workspaceId: "ws_1",
+      actorUserId: "user_1",
+      toolCallId: "tool_call_1",
+      toolName: "sample.resources.search",
+      input: { query: "hello" },
+      idempotencyKey: "idem_1",
+    }),
+  });
+  assert.equal(result.status, "ok");
+  assert.deepEqual(result.output, { matches: [{ query: "hello" }] });
+
+  const unauthorized = await provider.handleRequest({
+    headers: new Headers({ authorization: "Bearer wrong" }),
+    body: JSON.stringify({ toolName: "sample.resources.search" }),
+  });
+  assert.deepEqual(unauthorized, { status: "deny", reason: "tool_provider_request_unauthorized" });
+});
