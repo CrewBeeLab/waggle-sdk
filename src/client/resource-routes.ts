@@ -48,6 +48,7 @@ export const waggleClientResourceRoutes = [
 
   { method: "GET", path: "/waggle/v1/runs/{runId}", resource: "runs.get" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/cancel", resource: "runs.cancel" },
+  { method: "POST", path: "/waggle/v1/runs/{runId}/execute", resource: "runs.execute" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/events", resource: "runs.events" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/trace", resource: "runs.trace" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/audit", resource: "runs.audit" },

@@ -97,6 +97,7 @@ export interface WaggleClient {
     create(request: CreateAgentRunRequest): Promise<AgentRunResponse>;
     get(runId: string): Promise<JsonObject>;
     cancel(runId: string, body?: JsonObject): Promise<JsonObject>;
+    execute(runId: string, body?: JsonObject): Promise<JsonObject>;
     events(runId: string): Promise<JsonObject>;
     trace(runId: string): Promise<JsonObject>;
     audit(runId: string): Promise<JsonObject>;
@@ -172,6 +173,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       create: (runRequest) => post<AgentRunResponse>(`/waggle/v1/sessions/${encode(runRequest.sessionId)}/runs`, runRequest),
       get: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}`),
       cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
+      execute: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/execute`, body),
       events: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/events`),
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),

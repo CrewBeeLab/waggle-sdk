@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 
-import { businessEffectProposal, createToolProvider, defineTool, requireIdempotencyKey, serviceTokenVerifier, toolResult } from "../../dist/tool-provider/index.js";
+import { businessEffectProposal, createToolProvider, defineTool, hmacVerifier, requireIdempotencyKey, serviceTokenVerifier, toolResult } from "../../dist/tool-provider/index.js";
 
 test("tool-provider helpers define tools and verify service-token requests", () => {
   const tool = defineTool({ name: "sample.resources.search", handler: () => toolResult.ok([]) });
@@ -65,4 +66,29 @@ test("tool-provider helper handles Waggle Tool Proxy request envelopes", async (
     body: JSON.stringify({ toolName: "sample.resources.search" }),
   });
   assert.deepEqual(unauthorized, { status: "deny", reason: "tool_provider_request_unauthorized" });
+});
+
+test("tool-provider helper verifies HMAC requests and rejects invalid envelopes", async () => {
+  const body = JSON.stringify({
+    kind: "waggle.product_tool_call",
+    runId: "run_1",
+    sessionId: "session_1",
+    workspaceId: "ws_1",
+    actorUserId: "user_1",
+    toolCallId: "tool_call_1",
+    toolName: "sample.resources.search",
+    input: { query: "hello" },
+  });
+  const signature = `sha256=${createHmac("sha256", "hmac-secret").update(body).digest("hex")}`;
+  assert.equal(await hmacVerifier("hmac-secret").verify({ headers: new Headers({ "x-waggle-signature": signature }), body }), true);
+
+  const tool = defineTool({ name: "sample.resources.search", handler: () => ({ matches: [] }) });
+  const provider = createToolProvider([tool], { hmacSecret: "hmac-secret" });
+  const result = await provider.handleRequest({ headers: new Headers({ "x-waggle-signature": signature }), body });
+  assert.equal(result.status, "ok");
+
+  const invalidKindBody = JSON.stringify({ ...JSON.parse(body), kind: "wrong.kind" });
+  const invalidKindSignature = `sha256=${createHmac("sha256", "hmac-secret").update(invalidKindBody).digest("hex")}`;
+  const invalidKind = await provider.handleRequest({ headers: new Headers({ "x-waggle-signature": invalidKindSignature }), body: invalidKindBody });
+  assert.deepEqual(invalidKind, { status: "error", error: "tool_provider_request_kind_invalid" });
 });

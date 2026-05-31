@@ -22,6 +22,7 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   const routeKeys = new Set(waggleClientResourceRoutes.map((route) => `${route.method} ${route.path}`));
   assert.ok(routeKeys.has("GET /waggle/v1/compatibility"));
   assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
+  assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/execute"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
 });
@@ -112,6 +113,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.sessions.sessionWorld("session_1");
   await client.runs.create({ sessionId: "session_1", input: {} });
   await client.runs.runPermissionBoundary("run_1");
+  await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
   await client.explain.toolCall({ runId: "run_1", toolName: "sample.resources.search" });
 
@@ -126,6 +128,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/sessions/session_1/session-world",
     "POST /waggle/v1/sessions/session_1/runs",
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
+    "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",
     "POST /waggle/v1/explain/tool-call",
   ]);
