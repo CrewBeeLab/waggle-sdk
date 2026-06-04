@@ -22,7 +22,10 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   const routeKeys = new Set(waggleClientResourceRoutes.map((route) => `${route.method} ${route.path}`));
   assert.ok(routeKeys.has("GET /waggle/v1/compatibility"));
   assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
-  assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/execute"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
+  assert.ok(routeKeys.has("POST /waggle/v1/runs"));
+  assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
 });
@@ -107,11 +110,15 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.compatibility.get();
   await client.protocol.openapi();
   await client.protocol.schema("BusinessEffectProposal");
+  await client.projects.create({ displayName: "Sample Project", workspace: { source: { type: "managed" } } });
+  await client.projects.get("project_sample_1");
+  await client.projects.createRun("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by project route" }, idempotencyKey: "idem_project_route" });
   await client.productIntegrations.list();
   await client.productIntegrations.verify("sample-product");
   await client.agentPackages.validateVersion("sample.assistant", "1.0.0");
   await client.sessions.sessionWorld("session_1");
-  await client.runs.create({ sessionId: "session_1", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
+  await client.runs.create({ projectId: "project_sample_1", agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by direct route" }, idempotencyKey: "idem_direct_project_run" });
+  await client.runs.createForSession({ sessionId: "session_1", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
   await client.runs.runPermissionBoundary("run_1");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
@@ -122,19 +129,27 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/compatibility",
     "GET /waggle/v1/openapi.json",
     "GET /waggle/v1/schemas/BusinessEffectProposal.json",
+    "POST /waggle/v1/projects",
+    "GET /waggle/v1/projects/project_sample_1",
+    "POST /waggle/v1/projects/project_sample_1/runs",
     "GET /waggle/v1/product-integrations",
     "POST /waggle/v1/product-integrations/sample-product/verify",
     "POST /waggle/v1/packages/sample.assistant/versions/1.0.0/validate",
     "GET /waggle/v1/sessions/session_1/session-world",
+    "POST /waggle/v1/runs",
     "POST /waggle/v1/sessions/session_1/runs",
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
     "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",
     "POST /waggle/v1/explain/tool-call",
   ]);
-  const createRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/sessions/session_1/runs").body);
-  assert.deepEqual(createRunBody.model, { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } });
-  assert.equal("apiKey" in createRunBody.model, false);
+  const directProjectRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/runs").body);
+  assert.equal(directProjectRunBody.projectId, "project_sample_1");
+  assert.equal("workspaceId" in directProjectRunBody, false);
+  assert.equal("workspaceViewId" in directProjectRunBody, false);
+  const sessionRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/sessions/session_1/runs").body);
+  assert.deepEqual(sessionRunBody.model, { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } });
+  assert.equal("apiKey" in sessionRunBody.model, false);
 });
 
 test("SDK transport maps API status and protocol errors to typed errors", async () => {

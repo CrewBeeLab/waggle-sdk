@@ -3,11 +3,15 @@ import type {
   AgentRunResponse,
   AgentSessionResponse,
   ConfirmationResult,
-  CreateAgentRunRequest,
+  CreateProjectRequest,
+  CreateProjectRunRequest,
+  CreateSessionRunRequest,
   CreateAgentSessionRequest,
   JsonObject,
   PermissionExplainRequest,
   ProductIntegrationManifest,
+  ProjectRunResponse,
+  PublicProjectView,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
   ToolDefinition
@@ -57,6 +61,11 @@ export interface WaggleClient {
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
+  readonly projects: {
+    create(request: CreateProjectRequest): Promise<{ project: PublicProjectView }>;
+    get(projectId: string): Promise<{ project: PublicProjectView }>;
+    createRun(projectId: string, request: Omit<CreateProjectRunRequest, "projectId">): Promise<ProjectRunResponse>;
+  };
   readonly productIntegrations: {
     create(manifest: ProductIntegrationManifest): Promise<JsonObject>;
     get(productId: string): Promise<JsonObject>;
@@ -94,7 +103,8 @@ export interface WaggleClient {
     close(sessionId: string, body?: JsonObject): Promise<JsonObject>;
   };
   readonly runs: {
-    create(request: CreateAgentRunRequest): Promise<AgentRunResponse>;
+    create(request: CreateProjectRunRequest): Promise<ProjectRunResponse>;
+    createForSession(request: CreateSessionRunRequest): Promise<AgentRunResponse>;
     get(runId: string): Promise<JsonObject>;
     cancel(runId: string, body?: JsonObject): Promise<JsonObject>;
     execute(runId: string, body?: JsonObject): Promise<JsonObject>;
@@ -140,6 +150,11 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       verify: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/verify`),
       disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
     },
+    projects: {
+      create: (projectRequest) => post<{ project: PublicProjectView }>("/waggle/v1/projects", projectRequest),
+      get: (projectId) => get<{ project: PublicProjectView }>(`/waggle/v1/projects/${encode(projectId)}`),
+      createRun: (projectId, runRequest) => post<ProjectRunResponse>(`/waggle/v1/projects/${encode(projectId)}/runs`, runRequest),
+    },
     agentPackages: {
       create: (packageManifest) => post<JsonObject>("/waggle/v1/packages", packageManifest),
       get: (packageId) => get<JsonObject>(`/waggle/v1/packages/${encode(packageId)}`),
@@ -170,7 +185,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       close: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/close`, body),
     },
     runs: {
-      create: (runRequest) => post<AgentRunResponse>(`/waggle/v1/sessions/${encode(runRequest.sessionId)}/runs`, runRequest),
+      create: (runRequest) => post<ProjectRunResponse>("/waggle/v1/runs", runRequest),
+      createForSession: (runRequest) => post<AgentRunResponse>(`/waggle/v1/sessions/${encode(runRequest.sessionId)}/runs`, runRequest),
       get: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}`),
       cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
       execute: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/execute`, body),

@@ -1,4 +1,4 @@
-import type { AgentPackageManifest, ProductIntegrationManifest, RunEvent, ToolDefinition } from "../contracts/index.js";
+import type { AgentPackageManifest, CreateProjectRunRequest, ProductIntegrationManifest, RunEvent, ToolDefinition } from "../contracts/index.js";
 
 export const fixtures = {
   compatibility: {
@@ -86,6 +86,19 @@ export const fixtures = {
       timestamp: overrides.timestamp ?? "2026-05-31T00:00:00.000Z",
       payload: overrides.payload ?? {},
       visibility: overrides.visibility ?? "product",
+    };
+  },
+  projectRun(overrides: Partial<CreateProjectRunRequest> = {}): CreateProjectRunRequest {
+    return {
+      projectId: overrides.projectId ?? "project_sample_1",
+      agentPackageId: overrides.agentPackageId ?? "sample.assistant",
+      actorRef: overrides.actorRef ?? "user:sample",
+      input: overrides.input ?? { message: "Run the sample assistant" },
+      idempotencyKey: overrides.idempotencyKey ?? "idem_sample_project_run_1",
+      ...(overrides.contextRefs === undefined ? {} : { contextRefs: overrides.contextRefs }),
+      ...(overrides.requestedPermissions === undefined ? {} : { requestedPermissions: overrides.requestedPermissions }),
+      ...(overrides.callback === undefined ? {} : { callback: overrides.callback }),
+      ...(overrides.external === undefined ? {} : { external: overrides.external }),
     };
   },
 } as const;

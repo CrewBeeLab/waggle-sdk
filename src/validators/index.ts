@@ -84,6 +84,21 @@ export function validateRunEvent(value: unknown): ValidationReport {
   return hasString(value, "type") && hasString(value, "runId") ? okReport() : errorReport("WAGGLE_EVENT_INVALID", "$", "RunEvent must include type and runId.");
 }
 
+export function validateCreateProjectRunRequest(value: unknown): ValidationReport {
+  const base = validateObject(value, "project-run-request");
+  if (!base.ok) return base;
+  const record = asRecord(value);
+  const diagnostics: ValidationDiagnostic[] = [];
+
+  if (!isNonEmptyString(record.projectId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PROJECT_ID", "$.projectId", "Project-first run creation requires a Waggle projectId."));
+  if (!isNonEmptyString(record.agentPackageId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PACKAGE_ID", "$.agentPackageId", "Project-first run creation requires agentPackageId."));
+  if (!isNonEmptyString(record.actorRef)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_ACTOR", "$.actorRef", "Project-first run creation requires actorRef."));
+  if (!isRecord(record.input)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_INPUT", "$.input", "Project-first run input must be an object payload."));
+  if ("workspaceId" in record || "workspaceViewId" in record || "defaultWorkspaceId" in record) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_INTERNAL_WORKSPACE_ID", "$", "Ordinary SDK run creation must not send internal Workspace identifiers."));
+
+  return reportFromDiagnostics(diagnostics);
+}
+
 export function validateBusinessEffectProposal(value: unknown): ValidationReport {
   return hasLiteral(value, "kind", "business_effect_proposal") ? okReport() : errorReport("WAGGLE_PROPOSAL_INVALID", "$.kind", "BusinessEffectProposal kind must be business_effect_proposal.");
 }

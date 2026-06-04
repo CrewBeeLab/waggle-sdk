@@ -103,6 +103,38 @@ export type RuntimeAdapterId = "pi-core" | "pi-coding-sdk" | "openai-agents" | "
 export type ExecutionEnvironmentType = "product_api" | "project_workspace" | "native_harness" | "sandbox" | "eval";
 export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "system";
 export type RiskLevel = "low" | "medium" | "high" | "critical" | "system";
+export type ProjectKind = "coding_project" | "managed_project" | "document_project" | "case_project" | "generic_project";
+export type ProjectStatus = "active" | "archived" | "deleted";
+
+export type ProjectSource =
+  | { type: "local_fs"; rootPath: string }
+  | { type: "object_store"; rootUri: string }
+  | { type: "product_api"; rootUri: string }
+  | { type: "managed" };
+
+export interface PublicProjectWorkspaceView {
+  source?: ProjectSource;
+  rootUri: string;
+  rootPath?: string;
+}
+
+export interface PublicProjectView {
+  projectId: string;
+  displayName: string;
+  kind: ProjectKind;
+  status: ProjectStatus;
+  workspace?: PublicProjectWorkspaceView;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProjectRequest {
+  displayName: string;
+  kind?: ProjectKind;
+  workspace?: {
+    source?: ProjectSource;
+  };
+}
 
 export interface ProductIntegrationManifest {
   productId: string;
@@ -332,7 +364,50 @@ export interface AgentSessionResponse {
   packageRef: PackageRef;
 }
 
-export interface CreateAgentRunRequest {
+export interface CreateProjectRunRequest {
+  projectId: string;
+  agentPackageId: string;
+  actorRef: string;
+  input: JsonObject;
+  contextRefs?: readonly string[];
+  requestedPermissions?: readonly JsonObject[];
+  callback?: {
+    onEvent?: string;
+    onResult?: string;
+    onBusinessEffectProposal?: string;
+  };
+  external?: {
+    requestRef?: string;
+    featureArea?: string;
+    labels?: readonly string[];
+  };
+  idempotencyKey?: string;
+}
+
+export interface ProjectRunResponse {
+  runId: string;
+  id: string;
+  status: string;
+  projectId: string;
+  actorUserId: string;
+  inputRef: string;
+  idempotencyKey?: string;
+  project: Omit<PublicProjectView, "workspace">;
+  workspace?: {
+    rootUri: string;
+    rootPath?: string;
+    cwdUri: string;
+    runDir: string;
+    scratchDir: string;
+    artifactDir: string;
+    patchDir: string;
+    contextDir: string;
+    accessMode: "read_only" | "staged_write" | "read_write";
+    overlayMode: "none" | "scratch" | "copy_on_write";
+  };
+}
+
+export interface CreateSessionRunRequest {
   sessionId: string;
   input: JsonObject;
   contextPatch?: JsonObject;
@@ -343,6 +418,8 @@ export interface CreateAgentRunRequest {
   };
   metadata?: JsonObject;
 }
+
+export type CreateAgentRunRequest = CreateSessionRunRequest;
 
 export interface AgentRunResponse {
   id: string;

@@ -13,6 +13,10 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/openapi.json", resource: "protocol.openapi" },
   { method: "GET", path: "/waggle/v1/schemas/{schemaName}.json", resource: "protocol.schema" },
 
+  { method: "POST", path: "/waggle/v1/projects", resource: "projects.create" },
+  { method: "GET", path: "/waggle/v1/projects/{projectId}", resource: "projects.get" },
+  { method: "POST", path: "/waggle/v1/projects/{projectId}/runs", resource: "projects.createRun" },
+
   { method: "POST", path: "/waggle/v1/product-integrations", resource: "productIntegrations.create" },
   { method: "GET", path: "/waggle/v1/product-integrations", resource: "productIntegrations.list" },
   { method: "GET", path: "/waggle/v1/product-integrations/{productId}", resource: "productIntegrations.get" },
@@ -44,8 +48,9 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/sessions/{sessionId}/session-world", resource: "sessions.sessionWorld" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/compact", resource: "sessions.compact" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/close", resource: "sessions.close" },
-  { method: "POST", path: "/waggle/v1/sessions/{sessionId}/runs", resource: "runs.create" },
+  { method: "POST", path: "/waggle/v1/sessions/{sessionId}/runs", resource: "runs.createForSession" },
 
+  { method: "POST", path: "/waggle/v1/runs", resource: "runs.create" },
   { method: "GET", path: "/waggle/v1/runs/{runId}", resource: "runs.get" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/cancel", resource: "runs.cancel" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/execute", resource: "runs.execute" },

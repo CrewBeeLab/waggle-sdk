@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   validateAgentPackageManifest,
+  validateCreateProjectRunRequest,
   validateNoDeprecatedBoundaryTerms,
   validateNoForbiddenAgentPackagePatterns,
   validateNoForbiddenToolPatterns,
@@ -16,7 +17,14 @@ test("manifest validators enforce semantic contract preflight", () => {
   assert.equal(validateAgentPackageManifest(validAgentPackage()).ok, true);
   assert.equal(validateAgentPackageManifest(validDocumentStyleAgentPackage()).ok, true);
   assert.equal(validateToolDefinition(validToolDefinition()).ok, true);
+  assert.equal(validateCreateProjectRunRequest(validProjectRunRequest()).ok, true);
   assert.equal(validateRunPermissionBoundaryView(validRunPermissionBoundary()).ok, true);
+});
+
+test("Project-first run validator blocks internal Workspace identifiers", () => {
+  const report = validateCreateProjectRunRequest({ ...validProjectRunRequest(), workspaceId: "workspace_internal_1" });
+  assert.equal(report.ok, false);
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_PROJECT_RUN_INTERNAL_WORKSPACE_ID"));
 });
 
 test("regression validators block deprecated or forbidden public patterns", () => {
@@ -117,6 +125,16 @@ function validToolDefinition() {
     directBusinessWrite: false,
     toolProxyRequired: true,
     productCredentialPolicy: "tool_proxy_injected",
+  };
+}
+
+function validProjectRunRequest() {
+  return {
+    projectId: "project_sample_1",
+    agentPackageId: "sample.assistant",
+    actorRef: "user:sample",
+    input: { message: "Run the sample assistant" },
+    idempotencyKey: "idem_project_run_1",
   };
 }
 
