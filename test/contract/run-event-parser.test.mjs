@@ -2,6 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import { createRunEventReducer, parseRunEvent } from "../../dist/events/index.js";
+import { schemaRegistry } from "../../dist/schemas/index.js";
+
+test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
+  assert.equal(schemaRegistry.runEvent.contract, "RunEvent");
+  assert.equal(schemaRegistry.runEvent.schemaName, "RunEvent");
+});
 
 test("RunEvent parser preserves unknown events without throwing", () => {
   assert.deepEqual(parseRunEvent({ unexpected: true }), { type: "unknown", raw: { unexpected: true } });

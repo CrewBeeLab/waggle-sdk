@@ -81,7 +81,17 @@ export function validateToolDefinition(value: unknown): ValidationReport {
 }
 
 export function validateRunEvent(value: unknown): ValidationReport {
-  return hasString(value, "type") && hasString(value, "runId") ? okReport() : errorReport("WAGGLE_EVENT_INVALID", "$", "RunEvent must include type and runId.");
+  if (!isRecord(value)) return errorReport("WAGGLE_EVENT_INVALID", "$", "RunEvent must be an object.");
+  const diagnostics: ValidationDiagnostic[] = [];
+  if (!isNonEmptyString(value.id)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_ID", "$.id", "RunEvent id must be a non-empty string."));
+  if (!isNonEmptyString(value.runId)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_RUN_ID", "$.runId", "RunEvent runId must be a non-empty string."));
+  if (!isNonEmptyString(value.sessionId)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_SESSION_ID", "$.sessionId", "RunEvent sessionId must be a non-empty string."));
+  if (!Number.isInteger(value.sequence)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_SEQUENCE", "$.sequence", "RunEvent sequence must be an integer."));
+  if (!isNonEmptyString(value.type)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_TYPE", "$.type", "RunEvent type must be a non-empty string."));
+  if (!isNonEmptyString(value.timestamp)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_TIMESTAMP", "$.timestamp", "RunEvent timestamp must be a non-empty string."));
+  if (!isRecord(value.payload)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_PAYLOAD", "$.payload", "RunEvent payload must be an object."));
+  if (value.visibility !== "product" && value.visibility !== "dev_console" && value.visibility !== "internal") diagnostics.push(errorDiagnostic("WAGGLE_EVENT_VISIBILITY", "$.visibility", "RunEvent visibility must be product, dev_console, or internal."));
+  return reportFromDiagnostics(diagnostics);
 }
 
 export function validateCreateProjectRunRequest(value: unknown): ValidationReport {

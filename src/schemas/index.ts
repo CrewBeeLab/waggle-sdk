@@ -8,5 +8,5 @@ export const schemaRegistry = {
   runPermissionBoundaryView: { contract: "RunPermissionBoundaryView", schemaName: "RunPermissionBoundary" },
   businessEffectProposal: { contract: "BusinessEffectProposal", schemaName: "BusinessEffectProposal" },
   confirmationResult: { contract: "ConfirmationResult", schemaName: "ConfirmationResult" },
-  runEvent: { contract: "RunEvent", schemaName: "RunTraceEvent" }
+  runEvent: { contract: "RunEvent", schemaName: "RunEvent" }
 } as const;

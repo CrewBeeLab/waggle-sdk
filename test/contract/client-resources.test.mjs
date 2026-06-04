@@ -152,6 +152,48 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   assert.equal("apiKey" in sessionRunBody.model, false);
 });
 
+test("SDK runs.events exposes an AsyncIterable over canonical RunEvent envelopes", async () => {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    return jsonResponse({
+      events: [
+        runEvent({ id: "evt_2", sequence: 2, type: "message.completed" }),
+        runEvent({ id: "evt_duplicate_sequence", sequence: 2, type: "message.completed" }),
+        { unexpected: true },
+        runEvent({ id: "evt_1", sequence: 1, type: "run.created" }),
+      ]
+    }, 200);
+  };
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+
+  const events = [];
+  for await (const event of client.runs.events("run_1")) events.push(event);
+
+  assert.equal(calls.length, 1);
+  assert.equal(new URL(calls[0].url).pathname, "/waggle/v1/runs/run_1/events");
+  assert.deepEqual(events.map((event) => event.type), ["run.created", "message.completed", "unknown"]);
+  assert.equal(events[0].sequence, 1);
+  assert.equal(events[1].sequence, 2);
+  assert.deepEqual(events[2], { type: "unknown", raw: { unexpected: true } });
+});
+
+test("SDK runs.events supports afterSequence resume filtering", async () => {
+  const fetch = async () => jsonResponse({
+    events: [
+      runEvent({ id: "evt_1", sequence: 1, type: "run.created" }),
+      runEvent({ id: "evt_2", sequence: 2, type: "message.completed" }),
+      runEvent({ id: "evt_3", sequence: 3, type: "run.succeeded" }),
+    ]
+  }, 200);
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+
+  const events = [];
+  for await (const event of client.runs.events("run_1", { afterSequence: 1 })) events.push(event);
+
+  assert.deepEqual(events.map((event) => event.sequence), [2, 3]);
+});
+
 test("SDK transport maps API status and protocol errors to typed errors", async () => {
   const cases = [
     { status: 400, body: { error: "invalid_request" }, expected: WaggleValidationError },
@@ -237,4 +279,17 @@ test("SDK transport retries only retry-safe requests", async () => {
 
 function jsonResponse(body, status) {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+}
+
+function runEvent(overrides = {}) {
+  return {
+    id: overrides.id ?? "evt_1",
+    runId: overrides.runId ?? "run_1",
+    sessionId: overrides.sessionId ?? "session_1",
+    sequence: overrides.sequence ?? 1,
+    type: overrides.type ?? "run.created",
+    timestamp: overrides.timestamp ?? "2026-05-31T00:00:00.000Z",
+    payload: overrides.payload ?? {},
+    visibility: overrides.visibility ?? "product",
+  };
 }

@@ -8,6 +8,7 @@ import {
   validateNoForbiddenAgentPackagePatterns,
   validateNoForbiddenToolPatterns,
   validateProductIntegrationManifest,
+  validateRunEvent,
   validateRunPermissionBoundaryView,
   validateToolDefinition,
 } from "../../dist/validators/index.js";
@@ -18,7 +19,15 @@ test("manifest validators enforce semantic contract preflight", () => {
   assert.equal(validateAgentPackageManifest(validDocumentStyleAgentPackage()).ok, true);
   assert.equal(validateToolDefinition(validToolDefinition()).ok, true);
   assert.equal(validateCreateProjectRunRequest(validProjectRunRequest()).ok, true);
+  assert.equal(validateRunEvent(validRunEvent()).ok, true);
   assert.equal(validateRunPermissionBoundaryView(validRunPermissionBoundary()).ok, true);
+});
+
+test("RunEvent validator enforces the public event envelope", () => {
+  const report = validateRunEvent({ type: "run.created", runId: "run_1" });
+  assert.equal(report.ok, false);
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_EVENT_SESSION_ID"));
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_EVENT_SEQUENCE"));
 });
 
 test("Project-first run validator blocks internal Workspace identifiers", () => {
@@ -135,6 +144,19 @@ function validProjectRunRequest() {
     actorRef: "user:sample",
     input: { message: "Run the sample assistant" },
     idempotencyKey: "idem_project_run_1",
+  };
+}
+
+function validRunEvent() {
+  return {
+    id: "evt_1",
+    runId: "run_1",
+    sessionId: "session_1",
+    sequence: 1,
+    type: "run.created",
+    timestamp: "2026-05-31T00:00:00.000Z",
+    payload: {},
+    visibility: "product",
   };
 }
 

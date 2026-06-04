@@ -12,10 +12,13 @@ import type {
   ProductIntegrationManifest,
   ProjectRunResponse,
   PublicProjectView,
+  RunEvent,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
   ToolDefinition
 } from "../contracts/index.js";
+import { parseRunEvent, type ParsedRunEvent } from "../events/index.js";
+import { WaggleValidationError } from "../errors/index.js";
 import { sdkCompatibility, type WaggleSdkCompatibility } from "../internal/compatibility.js";
 import { createWaggleClientTransport } from "./client-transport.js";
 
@@ -55,6 +58,11 @@ export interface WaggleCompatibilityCheckResult {
   readonly sdk: WaggleSdkCompatibility;
   readonly issues: readonly string[];
   readonly warnings: readonly string[];
+}
+
+export interface RunEventsOptions {
+  readonly afterSequence?: number;
+  readonly includeUnknown?: boolean;
 }
 
 export interface WaggleClient {
@@ -108,7 +116,7 @@ export interface WaggleClient {
     get(runId: string): Promise<JsonObject>;
     cancel(runId: string, body?: JsonObject): Promise<JsonObject>;
     execute(runId: string, body?: JsonObject): Promise<JsonObject>;
-    events(runId: string): Promise<JsonObject>;
+    events(runId: string, options?: RunEventsOptions): AsyncIterable<ParsedRunEvent>;
     trace(runId: string): Promise<JsonObject>;
     audit(runId: string): Promise<JsonObject>;
     toolCalls(runId: string): Promise<JsonObject>;
@@ -190,7 +198,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       get: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}`),
       cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
       execute: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/execute`, body),
-      events: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/events`),
+      events: (runId, eventOptions) => listRunEvents(get, runId, eventOptions),
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
@@ -207,6 +215,42 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       toolCall: (explainRequest) => post<JsonObject>("/waggle/v1/explain/tool-call", explainRequest),
     },
   };
+}
+
+async function* listRunEvents(get: <TResponse>(path: string) => Promise<TResponse>, runId: string, options: RunEventsOptions = {}): AsyncIterable<ParsedRunEvent> {
+  const response = await get<RunEventsResponse>(`/waggle/v1/runs/${encode(runId)}/events`);
+  if (!isRecord(response) || !Array.isArray(response.events)) {
+    throw new WaggleValidationError("Waggle run events response must include an events array.", { status: 0, responseBody: response });
+  }
+
+  const knownEvents: RunEvent[] = [];
+  const unknownEvents: ParsedRunEvent[] = [];
+  for (const rawEvent of response.events) {
+    const parsed = parseRunEvent(rawEvent);
+    if ("raw" in parsed && parsed.type === "unknown") {
+      if (options.includeUnknown !== false) unknownEvents.push(parsed);
+      continue;
+    }
+    if (parsed.sequence > (options.afterSequence ?? 0)) knownEvents.push(parsed);
+  }
+
+  const seenIds = new Set<string>();
+  const seenSequences = new Set<number>();
+  for (const event of knownEvents.sort((left, right) => left.sequence - right.sequence)) {
+    if (seenIds.has(event.id) || seenSequences.has(event.sequence)) continue;
+    seenIds.add(event.id);
+    seenSequences.add(event.sequence);
+    yield event;
+  }
+  for (const event of unknownEvents) yield event;
+}
+
+interface RunEventsResponse {
+  readonly events: readonly unknown[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function encode(value: string): string {
