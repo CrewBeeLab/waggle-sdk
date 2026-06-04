@@ -99,6 +99,57 @@ export interface ConfirmationResult {
   metadata?: JsonObject;
 }
 
+export interface ClientBootstrapResponse {
+  server: {
+    version: string;
+    apiVersion: string;
+    protocolVersion: string;
+  };
+  capabilities: {
+    eventStream: "sse" | "polling" | "none" | string;
+    pollingEvents?: boolean;
+    confirmation: boolean;
+    projects: boolean;
+    projectFirstRuns?: boolean;
+    permissionExplain?: boolean;
+    trace?: boolean;
+    audit?: boolean;
+    desktopSidecar?: boolean;
+    workerPool?: boolean;
+    sandbox?: boolean;
+  };
+  defaults?: JsonObject;
+}
+
+export interface ClientCompatibilityResponse {
+  compatibility: JsonObject;
+  storage?: JsonObject;
+  runtime?: JsonObject;
+  streaming?: JsonObject;
+  warnings?: readonly string[];
+}
+
+export interface RunEventsResponse {
+  events: readonly unknown[];
+}
+
+export interface RunConfirmationsResponse {
+  confirmations: readonly JsonObject[];
+}
+
+export interface RunPermissionsResponse {
+  runPermissionBoundary?: RunPermissionBoundaryView;
+  permissionDecisions: readonly JsonObject[];
+}
+
+export interface ConfirmationDecisionRequest {
+  decision: "approve" | "deny" | "confirmed" | "rejected" | "edited" | "expired";
+  confirmedBy?: string;
+  decidedBy?: string;
+  reason?: string;
+  metadata?: JsonObject;
+}
+
 export type RuntimeAdapterId = "pi-core" | "pi-coding-sdk" | "openai-agents" | "opencode" | "openclaw" | "codex" | "claude-code" | "mock" | "custom";
 export type ExecutionEnvironmentType = "product_api" | "project_workspace" | "native_harness" | "sandbox" | "eval";
 export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "system";

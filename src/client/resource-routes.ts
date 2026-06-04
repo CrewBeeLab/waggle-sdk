@@ -8,6 +8,8 @@ export interface WaggleClientResourceRoute {
 
 export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/health", resource: "health.get" },
+  { method: "GET", path: "/waggle/v1/client/bootstrap", resource: "client.bootstrap" },
+  { method: "GET", path: "/waggle/v1/client/compatibility", resource: "client.compatibility" },
   { method: "GET", path: "/waggle/v1/compatibility", resource: "compatibility.get" },
   { method: "GET", path: "/waggle/v1/protocol", resource: "protocol.get" },
   { method: "GET", path: "/waggle/v1/openapi.json", resource: "protocol.openapi" },
@@ -55,12 +57,18 @@ export const waggleClientResourceRoutes = [
   { method: "POST", path: "/waggle/v1/runs/{runId}/cancel", resource: "runs.cancel" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/execute", resource: "runs.execute" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/events", resource: "runs.events" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/events/stream", resource: "runs.eventStream" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/trace", resource: "runs.trace" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/audit", resource: "runs.audit" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/tool-calls", resource: "runs.toolCalls" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/permission-decisions", resource: "runs.permissionDecisions" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/permissions", resource: "runs.permissions" },
+  { method: "POST", path: "/waggle/v1/runs/{runId}/permissions/explain", resource: "runs.explainPermission" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/run-permission-boundary", resource: "runs.runPermissionBoundary" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/confirm", resource: "runs.confirm" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/confirmations", resource: "runs.confirmations" },
+  { method: "POST", path: "/waggle/v1/runs/{runId}/confirmations", resource: "runs.confirmLegacy" },
+  { method: "POST", path: "/waggle/v1/runs/{runId}/confirmations/{confirmationId}/decide", resource: "runs.decideConfirmation" },
 
   { method: "POST", path: "/waggle/v1/explain/permission", resource: "explain.permission" },
   { method: "POST", path: "/waggle/v1/explain/run-permission-boundary", resource: "explain.runPermissionBoundary" },

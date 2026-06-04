@@ -2,6 +2,9 @@ import type {
   AgentPackageVersionSource,
   AgentRunResponse,
   AgentSessionResponse,
+  ClientBootstrapResponse,
+  ClientCompatibilityResponse,
+  ConfirmationDecisionRequest,
   ConfirmationResult,
   CreateProjectRequest,
   CreateProjectRunRequest,
@@ -12,7 +15,10 @@ import type {
   ProductIntegrationManifest,
   ProjectRunResponse,
   PublicProjectView,
+  RunConfirmationsResponse,
   RunEvent,
+  RunEventsResponse,
+  RunPermissionsResponse,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
   ToolDefinition
@@ -28,6 +34,10 @@ export type { WaggleClientResourceRoute, WaggleClientRouteMethod } from "./resou
 export interface WaggleClientOptions {
   baseUrl: string;
   auth?: { type: "bearer"; token: string } | { type: "none" };
+  /**
+   * Test/polyfill/instrumentation hook only. This is not an official embedded
+   * local transport and must not be used to call ControlPlane.app.fetch.
+   */
   fetch?: typeof globalThis.fetch;
   signal?: AbortSignal;
   timeout?: number;
@@ -66,6 +76,7 @@ export interface RunEventsOptions {
 }
 
 export interface WaggleClient {
+  readonly client: { bootstrap(): Promise<ClientBootstrapResponse>; compatibility(): Promise<ClientCompatibilityResponse> };
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
@@ -117,12 +128,18 @@ export interface WaggleClient {
     cancel(runId: string, body?: JsonObject): Promise<JsonObject>;
     execute(runId: string, body?: JsonObject): Promise<JsonObject>;
     events(runId: string, options?: RunEventsOptions): AsyncIterable<ParsedRunEvent>;
+    eventStreamPath(runId: string, afterSequence?: number): string;
     trace(runId: string): Promise<JsonObject>;
     audit(runId: string): Promise<JsonObject>;
     toolCalls(runId: string): Promise<JsonObject>;
     permissionDecisions(runId: string): Promise<JsonObject>;
+    permissions(runId: string): Promise<RunPermissionsResponse>;
+    explainPermission(runId: string, request: PermissionExplainRequest): Promise<JsonObject>;
     runPermissionBoundary(runId: string): Promise<RunPermissionBoundaryView>;
     confirm(runId: string, body: ConfirmationResult): Promise<JsonObject>;
+    confirmations(runId: string): Promise<RunConfirmationsResponse>;
+    confirmLegacy(runId: string, body: ConfirmationResult): Promise<JsonObject>;
+    decideConfirmation(runId: string, confirmationId: string, body: ConfirmationDecisionRequest): Promise<JsonObject>;
   };
   readonly explain: {
     permission(request: PermissionExplainRequest): Promise<JsonObject>;
@@ -141,6 +158,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
   const patch = <TResponse>(path: string, body: unknown): Promise<TResponse> => transport.request<TResponse>("PATCH", path, body);
 
   return {
+    client: {
+      bootstrap: () => get<ClientBootstrapResponse>("/waggle/v1/client/bootstrap"),
+      compatibility: () => get<ClientCompatibilityResponse>("/waggle/v1/client/compatibility"),
+    },
     health: { get: () => get<JsonObject>("/waggle/v1/health") },
     compatibility: {
       get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"),
@@ -199,12 +220,18 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
       execute: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/execute`, body),
       events: (runId, eventOptions) => listRunEvents(get, runId, eventOptions),
+      eventStreamPath: (runId, afterSequence) => `/waggle/v1/runs/${encode(runId)}/events/stream${afterSequence === undefined ? "" : `?after=${encode(String(afterSequence))}`}`,
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
       permissionDecisions: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permission-decisions`),
+      permissions: (runId) => get<RunPermissionsResponse>(`/waggle/v1/runs/${encode(runId)}/permissions`),
+      explainPermission: (runId, permissionRequest) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permissions/explain`, permissionRequest),
       runPermissionBoundary: (runId) => get<RunPermissionBoundaryView>(`/waggle/v1/runs/${encode(runId)}/run-permission-boundary`),
       confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirm`, body),
+      confirmations: (runId) => get<RunConfirmationsResponse>(`/waggle/v1/runs/${encode(runId)}/confirmations`),
+      confirmLegacy: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations`, body),
+      decideConfirmation: (runId, confirmationId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations/${encode(confirmationId)}/decide`, body),
     },
     explain: {
       permission: (permissionRequest) => post<JsonObject>("/waggle/v1/explain/permission", permissionRequest),
@@ -243,10 +270,6 @@ async function* listRunEvents(get: <TResponse>(path: string) => Promise<TRespons
     yield event;
   }
   for (const event of unknownEvents) yield event;
-}
-
-interface RunEventsResponse {
-  readonly events: readonly unknown[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
