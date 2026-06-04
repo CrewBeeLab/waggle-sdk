@@ -29,6 +29,18 @@
       "types": "./dist/events/index.d.ts",
       "import": "./dist/events/index.js"
     },
+    "./interactive": {
+      "types": "./dist/interactive/index.d.ts",
+      "import": "./dist/interactive/index.js"
+    },
+    "./view": {
+      "types": "./dist/view/index.d.ts",
+      "import": "./dist/view/index.js"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.ts",
+      "import": "./dist/node/index.js"
+    },
     "./tool-provider": {
       "types": "./dist/tool-provider/index.d.ts",
       "import": "./dist/tool-provider/index.js"

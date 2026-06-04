@@ -1,6 +1,8 @@
 import type {
   AgentPackageVersionSource,
   AgentRunResponse,
+  CallbackDeliveriesResponse,
+  CallbackDeliveryResult,
   AgentSessionResponse,
   ClientBootstrapResponse,
   ClientCompatibilityResponse,
@@ -11,9 +13,11 @@ import type {
   CreateSessionRunRequest,
   CreateAgentSessionRequest,
   JsonObject,
+  ListProjectsResponse,
   PermissionExplainRequest,
   ProductIntegrationManifest,
   ProjectRunResponse,
+  ProjectResponse,
   PublicProjectView,
   RunConfirmationsResponse,
   RunEvent,
@@ -77,12 +81,15 @@ export interface RunEventsOptions {
 
 export interface WaggleClient {
   readonly client: { bootstrap(): Promise<ClientBootstrapResponse>; compatibility(): Promise<ClientCompatibilityResponse> };
+  readonly callbacks: { listDeliveries(): Promise<CallbackDeliveriesResponse>; deliverNext(): Promise<CallbackDeliveryResult> };
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
   readonly projects: {
-    create(request: CreateProjectRequest): Promise<{ project: PublicProjectView }>;
-    get(projectId: string): Promise<{ project: PublicProjectView }>;
+    list(): Promise<ListProjectsResponse>;
+    create(request: CreateProjectRequest): Promise<ProjectResponse>;
+    get(projectId: string): Promise<ProjectResponse>;
+    agentPackages(projectId: string): Promise<JsonObject>;
     createRun(projectId: string, request: Omit<CreateProjectRunRequest, "projectId">): Promise<ProjectRunResponse>;
   };
   readonly productIntegrations: {
@@ -162,6 +169,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       bootstrap: () => get<ClientBootstrapResponse>("/waggle/v1/client/bootstrap"),
       compatibility: () => get<ClientCompatibilityResponse>("/waggle/v1/client/compatibility"),
     },
+    callbacks: {
+      listDeliveries: () => get<CallbackDeliveriesResponse>("/waggle/v1/callback-deliveries"),
+      deliverNext: () => post<CallbackDeliveryResult>("/waggle/v1/callback-deliveries/deliver-next"),
+    },
     health: { get: () => get<JsonObject>("/waggle/v1/health") },
     compatibility: {
       get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"),
@@ -180,8 +191,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
     },
     projects: {
-      create: (projectRequest) => post<{ project: PublicProjectView }>("/waggle/v1/projects", projectRequest),
-      get: (projectId) => get<{ project: PublicProjectView }>(`/waggle/v1/projects/${encode(projectId)}`),
+      list: () => get<ListProjectsResponse>("/waggle/v1/projects"),
+      create: (projectRequest) => post<ProjectResponse>("/waggle/v1/projects", projectRequest),
+      get: (projectId) => get<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`),
+      agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       createRun: (projectId, runRequest) => post<ProjectRunResponse>(`/waggle/v1/projects/${encode(projectId)}/runs`, runRequest),
     },
     agentPackages: {

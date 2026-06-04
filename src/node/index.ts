@@ -1,0 +1,52 @@
+export interface LocalProjectRef {
+  readonly displayName: string;
+  readonly rootPath: string;
+  readonly kind: "coding_project";
+  readonly source: { readonly type: "local_fs"; readonly rootPath: string };
+}
+
+export interface LocalServerConfig {
+  readonly baseUrl: string;
+  readonly authToken?: string;
+  readonly mode: "existing_http" | "managed_sidecar";
+}
+
+export interface LocalSidecarConfig {
+  readonly host: "127.0.0.1";
+  readonly port: number;
+  readonly token?: string;
+  readonly ephemeral: boolean;
+}
+
+export function createLocalProjectRef(rootPath: string, displayName = lastPathSegment(rootPath) ?? "Waggle Project"): LocalProjectRef {
+  const normalizedRootPath = rootPath.replace(/[\\/]+$/, "");
+  return {
+    displayName,
+    rootPath: normalizedRootPath,
+    kind: "coding_project",
+    source: { type: "local_fs", rootPath: normalizedRootPath }
+  };
+}
+
+export function createLocalServerConfig(baseUrl = "http://127.0.0.1:8787", authToken?: string, mode: LocalServerConfig["mode"] = "existing_http"): LocalServerConfig {
+  return {
+    baseUrl,
+    mode,
+    ...(authToken === undefined ? {} : { authToken })
+  };
+}
+
+export function createLocalSidecarConfig(input: { readonly port?: number; readonly token?: string; readonly ephemeral?: boolean } = {}): LocalSidecarConfig {
+  return {
+    host: "127.0.0.1",
+    port: input.port ?? 0,
+    ephemeral: input.ephemeral ?? true,
+    ...(input.token === undefined ? {} : { token: input.token })
+  };
+}
+
+function lastPathSegment(path: string): string | undefined {
+  const normalized = path.replace(/[\\/]+$/, "");
+  const parts = normalized.split(/[\\/]+/).filter((part) => part.length > 0);
+  return parts.at(-1);
+}

@@ -150,6 +150,19 @@ export interface ConfirmationDecisionRequest {
   metadata?: JsonObject;
 }
 
+export interface CallbackDeliveriesResponse {
+  deliveries: readonly JsonObject[];
+  outbox: readonly JsonObject[];
+}
+
+export interface CallbackDeliveryResult {
+  deliveryId?: string;
+  status: "none" | "pending" | "delivering" | "delivered" | "failed" | "dead_letter";
+  attempts?: number;
+  outboxEventId?: string;
+  lastError?: string;
+}
+
 export type RuntimeAdapterId = "pi-core" | "pi-coding-sdk" | "openai-agents" | "opencode" | "openclaw" | "codex" | "claude-code" | "mock" | "custom";
 export type ExecutionEnvironmentType = "product_api" | "project_workspace" | "native_harness" | "sandbox" | "eval";
 export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "system";
@@ -177,6 +190,14 @@ export interface PublicProjectView {
   workspace?: PublicProjectWorkspaceView;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ListProjectsResponse {
+  projects: readonly PublicProjectView[];
+}
+
+export interface ProjectResponse {
+  project: PublicProjectView;
 }
 
 export interface CreateProjectRequest {

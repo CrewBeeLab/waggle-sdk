@@ -10,13 +10,17 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/health", resource: "health.get" },
   { method: "GET", path: "/waggle/v1/client/bootstrap", resource: "client.bootstrap" },
   { method: "GET", path: "/waggle/v1/client/compatibility", resource: "client.compatibility" },
+  { method: "GET", path: "/waggle/v1/callback-deliveries", resource: "callbacks.listDeliveries" },
+  { method: "POST", path: "/waggle/v1/callback-deliveries/deliver-next", resource: "callbacks.deliverNext" },
   { method: "GET", path: "/waggle/v1/compatibility", resource: "compatibility.get" },
   { method: "GET", path: "/waggle/v1/protocol", resource: "protocol.get" },
   { method: "GET", path: "/waggle/v1/openapi.json", resource: "protocol.openapi" },
   { method: "GET", path: "/waggle/v1/schemas/{schemaName}.json", resource: "protocol.schema" },
 
+  { method: "GET", path: "/waggle/v1/projects", resource: "projects.list" },
   { method: "POST", path: "/waggle/v1/projects", resource: "projects.create" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}", resource: "projects.get" },
+  { method: "GET", path: "/waggle/v1/projects/{projectId}/agent-packages", resource: "projects.agentPackages" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/runs", resource: "projects.createRun" },
 
   { method: "POST", path: "/waggle/v1/product-integrations", resource: "productIntegrations.create" },
