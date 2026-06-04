@@ -85,6 +85,8 @@ export interface WaggleClient {
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
+  readonly traces: { get(runId: string): Promise<JsonObject> };
+  readonly audits: { get(runId: string): Promise<JsonObject> };
   readonly projects: {
     list(): Promise<ListProjectsResponse>;
     create(request: CreateProjectRequest): Promise<ProjectResponse>;
@@ -178,6 +180,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"),
       check: async (checkOptions) => evaluateCompatibility(await get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"), checkOptions),
     },
+    traces: { get: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`) },
+    audits: { get: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`) },
     protocol: {
       get: () => get<JsonObject>("/waggle/v1/protocol"),
       openapi: () => get<JsonObject>("/waggle/v1/openapi.json"),

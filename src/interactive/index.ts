@@ -99,6 +99,8 @@ export function createWaggleInteractiveClient(options: WaggleInteractiveClientOp
     async resolveProject(input) {
       if (input.projectId !== undefined) return (await sdk.projects.get(input.projectId)).project;
       const source = input.source;
+      const existing = source === undefined ? undefined : findExistingProjectBySource((await sdk.projects.list()).projects, source);
+      if (existing !== undefined) return existing;
       const request: CreateProjectRequest = {
         displayName: input.displayName ?? displayNameFromSource(source) ?? "Waggle Project",
         ...(input.kind === undefined ? {} : { kind: input.kind }),
@@ -142,6 +144,19 @@ function createProjectRunRequest(input: CreateClientRunInput): CreateProjectRunR
     input: input.input,
     ...(input.idempotencyKey === undefined ? {} : { idempotencyKey: input.idempotencyKey })
   };
+}
+
+function findExistingProjectBySource(projects: readonly PublicProjectView[], source: ProjectSource): PublicProjectView | undefined {
+  const key = projectSourceKey(source);
+  return projects.find((project) => projectSourceKey(project.workspace?.source) === key);
+}
+
+function projectSourceKey(source: ProjectSource | undefined): string | undefined {
+  if (source === undefined) return undefined;
+  if (source.type === "local_fs") return `local_fs:${source.rootPath}`;
+  if (source.type === "object_store") return `object_store:${source.rootUri}`;
+  if (source.type === "product_api") return `product_api:${source.rootUri}`;
+  return "managed";
 }
 
 function displayNameFromSource(source: ProjectSource | undefined): string | undefined {

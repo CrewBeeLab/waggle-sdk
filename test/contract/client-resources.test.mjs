@@ -23,6 +23,9 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/compatibility"));
   assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects"));
+  assert.ok(routeKeys.has("GET /waggle/v1/projects"));
+  assert.equal(routeKeys.has("POST /waggle/v1/projects:upsert"), false);
+  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
@@ -110,8 +113,12 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.compatibility.get();
   await client.protocol.openapi();
   await client.protocol.schema("BusinessEffectProposal");
+  await client.traces.get("run_1");
+  await client.audits.get("run_1");
+  await client.projects.list();
   await client.projects.create({ displayName: "Sample Project", workspace: { source: { type: "managed" } } });
   await client.projects.get("project_sample_1");
+  await client.projects.agentPackages("project_sample_1");
   await client.projects.createRun("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by project route" }, idempotencyKey: "idem_project_route" });
   await client.productIntegrations.list();
   await client.productIntegrations.verify("sample-product");
@@ -129,8 +136,12 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/compatibility",
     "GET /waggle/v1/openapi.json",
     "GET /waggle/v1/schemas/BusinessEffectProposal.json",
+    "GET /waggle/v1/runs/run_1/trace",
+    "GET /waggle/v1/runs/run_1/audit",
+    "GET /waggle/v1/projects",
     "POST /waggle/v1/projects",
     "GET /waggle/v1/projects/project_sample_1",
+    "GET /waggle/v1/projects/project_sample_1/agent-packages",
     "POST /waggle/v1/projects/project_sample_1/runs",
     "GET /waggle/v1/product-integrations",
     "POST /waggle/v1/product-integrations/sample-product/verify",
