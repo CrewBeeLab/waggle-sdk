@@ -196,6 +196,10 @@ export interface ListProjectsResponse {
   projects: readonly PublicProjectView[];
 }
 
+export interface ListProjectsRequest {
+  source?: ProjectSource;
+}
+
 export interface ProjectResponse {
   project: PublicProjectView;
 }

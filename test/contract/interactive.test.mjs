@@ -49,12 +49,34 @@ test("SDK interactive layer creates local projects and falls back to polling aft
   const states = [];
   for await (const state of client.watchRun("run_2")) states.push(state);
 
-  assert.ok(calls.includes("GET /waggle/v1/projects"));
+  assert.ok(calls.includes("GET /waggle/v1/projects?sourceType=local_fs&rootPath=%2Frepo"));
   assert.ok(calls.includes("POST /waggle/v1/projects"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events/stream"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events"));
   assert.equal(states.at(-1)?.completed, true);
   assert.equal(states.at(-1)?.lastSequence, 2);
+});
+
+test("SDK interactive layer exposes confirmation controller helpers", async () => {
+  const calls = [];
+  const fetchForTesting = async (url, init = {}) => {
+    const parsed = new URL(String(url));
+    calls.push({ method: init.method ?? "GET", path: parsed.pathname, body: init.body });
+    if (parsed.pathname === "/waggle/v1/runs/run_3/confirmations" && (init.method ?? "GET") === "GET") {
+      return jsonResponse({ confirmations: [{ id: "conf_pending", runId: "run_3", status: "pending" }, { id: "conf_done", runId: "run_3", status: "decided", decision: { decision: "confirmed" } }] });
+    }
+    if (parsed.pathname === "/waggle/v1/runs/run_3/confirmations/conf_pending/decide") return jsonResponse({ ok: true });
+    return jsonResponse({ error: "not_found" }, 404);
+  };
+  const client = createWaggleInteractiveClient({ apiBaseUrl: "https://waggle.test", fetchForTesting });
+
+  assert.deepEqual((await client.listPendingConfirmations("run_3")).map((confirmation) => confirmation.id), ["conf_pending"]);
+  await client.approveConfirmation("run_3", "conf_pending", { decidedBy: "user_1", reason: "test approval" });
+  await client.denyConfirmation("run_3", "conf_pending", { decidedBy: "user_1", reason: "test denial" });
+
+  const decisions = calls.filter((call) => call.path.endsWith("/decide")).map((call) => JSON.parse(call.body));
+  assert.deepEqual(decisions.map((decision) => decision.decision), ["approve", "deny"]);
+  assert.equal(decisions[0].decidedBy, "user_1");
 });
 
 function jsonResponse(body, status = 200) {

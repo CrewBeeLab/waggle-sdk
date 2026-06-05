@@ -116,6 +116,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.traces.get("run_1");
   await client.audits.get("run_1");
   await client.projects.list();
+  await client.projects.list({ source: { type: "local_fs", rootPath: "/repo" } });
   await client.projects.create({ displayName: "Sample Project", workspace: { source: { type: "managed" } } });
   await client.projects.get("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
@@ -139,6 +140,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/runs/run_1/trace",
     "GET /waggle/v1/runs/run_1/audit",
     "GET /waggle/v1/projects",
+    "GET /waggle/v1/projects",
     "POST /waggle/v1/projects",
     "GET /waggle/v1/projects/project_sample_1",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
@@ -154,6 +156,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/runs/run_1/confirm",
     "POST /waggle/v1/explain/tool-call",
   ]);
+  assert.equal(new URL(calls[7].url).search, "?sourceType=local_fs&rootPath=%2Frepo");
   const directProjectRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/runs").body);
   assert.equal(directProjectRunBody.projectId, "project_sample_1");
   assert.equal("workspaceId" in directProjectRunBody, false);

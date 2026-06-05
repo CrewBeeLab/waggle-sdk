@@ -13,6 +13,7 @@ import type {
   CreateSessionRunRequest,
   CreateAgentSessionRequest,
   JsonObject,
+  ListProjectsRequest,
   ListProjectsResponse,
   PermissionExplainRequest,
   ProductIntegrationManifest,
@@ -88,7 +89,7 @@ export interface WaggleClient {
   readonly traces: { get(runId: string): Promise<JsonObject> };
   readonly audits: { get(runId: string): Promise<JsonObject> };
   readonly projects: {
-    list(): Promise<ListProjectsResponse>;
+    list(options?: ListProjectsRequest): Promise<ListProjectsResponse>;
     create(request: CreateProjectRequest): Promise<ProjectResponse>;
     get(projectId: string): Promise<ProjectResponse>;
     agentPackages(projectId: string): Promise<JsonObject>;
@@ -195,7 +196,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
     },
     projects: {
-      list: () => get<ListProjectsResponse>("/waggle/v1/projects"),
+      list: (listOptions) => get<ListProjectsResponse>(`/waggle/v1/projects${projectListQuery(listOptions)}`),
       create: (projectRequest) => post<ProjectResponse>("/waggle/v1/projects", projectRequest),
       get: (projectId) => get<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
@@ -295,6 +296,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function encode(value: string): string {
   return encodeURIComponent(value);
+}
+
+function projectListQuery(options: ListProjectsRequest | undefined): string {
+  if (options?.source === undefined) return "";
+  const params = new URLSearchParams();
+  params.set("sourceType", options.source.type);
+  if (options.source.type === "local_fs") params.set("rootPath", options.source.rootPath);
+  if (options.source.type === "object_store" || options.source.type === "product_api") params.set("rootUri", options.source.rootUri);
+  const query = params.toString();
+  return query.length === 0 ? "" : `?${query}`;
 }
 
 function evaluateCompatibility(server: WaggleCompatibilityResponse, options: WaggleCompatibilityCheckOptions = {}): WaggleCompatibilityCheckResult {

@@ -73,6 +73,10 @@ export interface WaggleInteractiveClient {
   watchRun(runId: string, options?: { readonly signal?: AbortSignal }): AsyncIterable<RunViewState>;
   fetchEvidence(runId: string): Promise<RunEvidenceBundle>;
   explainPermission(runId: string, request: PermissionExplainRequest): Promise<JsonObject>;
+  listConfirmations(runId: string): Promise<readonly JsonObject[]>;
+  listPendingConfirmations(runId: string): Promise<readonly JsonObject[]>;
+  approveConfirmation(runId: string, confirmationId: string, options?: { readonly reason?: string; readonly decidedBy?: string }): Promise<JsonObject>;
+  denyConfirmation(runId: string, confirmationId: string, options?: { readonly reason?: string; readonly decidedBy?: string }): Promise<JsonObject>;
   decideConfirmation(runId: string, confirmationId: string, decision: ConfirmationDecisionRequest): Promise<JsonObject>;
   confirm(runId: string, confirmation: ConfirmationResult): Promise<JsonObject>;
 }
@@ -99,7 +103,7 @@ export function createWaggleInteractiveClient(options: WaggleInteractiveClientOp
     async resolveProject(input) {
       if (input.projectId !== undefined) return (await sdk.projects.get(input.projectId)).project;
       const source = input.source;
-      const existing = source === undefined ? undefined : findExistingProjectBySource((await sdk.projects.list()).projects, source);
+      const existing = source === undefined ? undefined : findExistingProjectBySource((await sdk.projects.list({ source })).projects, source);
       if (existing !== undefined) return existing;
       const request: CreateProjectRequest = {
         displayName: input.displayName ?? displayNameFromSource(source) ?? "Waggle Project",
@@ -128,6 +132,10 @@ export function createWaggleInteractiveClient(options: WaggleInteractiveClientOp
       return { run, ...(boundary === undefined ? {} : { boundary }), events, trace, audit, toolCalls, permissionDecisions, permissions, confirmations };
     },
     explainPermission: (runId, request) => sdk.runs.explainPermission(runId, request),
+    listConfirmations: async (runId) => (await sdk.runs.confirmations(runId)).confirmations,
+    listPendingConfirmations: async (runId) => (await sdk.runs.confirmations(runId)).confirmations.filter(isPendingConfirmation),
+    approveConfirmation: (runId, confirmationId, decisionOptions) => sdk.runs.decideConfirmation(runId, confirmationId, { decision: "approve", ...(decisionOptions?.decidedBy === undefined ? {} : { decidedBy: decisionOptions.decidedBy }), ...(decisionOptions?.reason === undefined ? {} : { reason: decisionOptions.reason }) }),
+    denyConfirmation: (runId, confirmationId, decisionOptions) => sdk.runs.decideConfirmation(runId, confirmationId, { decision: "deny", ...(decisionOptions?.decidedBy === undefined ? {} : { decidedBy: decisionOptions.decidedBy }), ...(decisionOptions?.reason === undefined ? {} : { reason: decisionOptions.reason }) }),
     decideConfirmation: (runId, confirmationId, decision) => sdk.runs.decideConfirmation(runId, confirmationId, decision),
     confirm: (runId, confirmation) => sdk.runs.confirm(runId, confirmation)
   };
@@ -144,6 +152,13 @@ function createProjectRunRequest(input: CreateClientRunInput): CreateProjectRunR
     input: input.input,
     ...(input.idempotencyKey === undefined ? {} : { idempotencyKey: input.idempotencyKey })
   };
+}
+
+function isPendingConfirmation(confirmation: JsonObject): boolean {
+  const status = readString(confirmation, "status");
+  if (status === "pending") return true;
+  if (readJsonObject(confirmation, "decision") !== undefined) return false;
+  return status === undefined;
 }
 
 function findExistingProjectBySource(projects: readonly PublicProjectView[], source: ProjectSource): PublicProjectView | undefined {
@@ -290,6 +305,7 @@ function normalizeRawEvent(raw: unknown): ClientRunEvent {
 }
 
 function parseSseFrame(frame: string): ClientRunEvent | undefined {
+  if (frame.split("\n").some((line) => line === "event: run.heartbeat")) return undefined;
   const dataLine = frame.split("\n").find((line) => line.startsWith("data: "));
   if (dataLine === undefined) return undefined;
   try {
