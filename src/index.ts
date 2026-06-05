@@ -1,5 +1,12 @@
 export { createWaggleClient } from "./client/index.js";
+export type { WaggleClient, WaggleClientOptions } from "./client/index.js";
 export * from "./contracts/index.js";
+export * from "./doctor/index.js";
+export * from "./events/index.js";
 export * from "./errors/index.js";
+export * from "./interactive/index.js";
 export { sdkCompatibility } from "./internal/compatibility.js";
 export * from "./product-positioning/index.js";
+export * from "./schemas/index.js";
+export * from "./validators/index.js";
+export * from "./view/index.js";

@@ -214,6 +214,7 @@ export interface CreateProjectRequest {
   kind?: ProjectKind;
   externalRef?: string;
   external?: Partial<ProjectExternalRef>;
+  source?: ProjectSource;
   workspace?: {
     source?: ProjectSource;
   };

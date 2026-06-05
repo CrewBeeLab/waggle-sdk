@@ -1,6 +1,7 @@
 {
   "name": "@waggle-ai/sdk",
   "version": "0.7.0",
+  "license": "UNLICENSED",
   "packageManager": "pnpm@11.1.2",
   "type": "module",
   "sideEffects": false,
@@ -37,6 +38,10 @@
       "types": "./dist/view/index.d.ts",
       "import": "./dist/view/index.js"
     },
+    "./doctor": {
+      "types": "./dist/doctor/index.d.ts",
+      "import": "./dist/doctor/index.js"
+    },
     "./node": {
       "types": "./dist/node/index.d.ts",
       "import": "./dist/node/index.js"
@@ -67,7 +72,7 @@
     },
     "./package.json": "./package.json"
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": ["dist", "README.md", "LICENSE", "docs", "examples"],
   "scripts": {
     "check": "npm run verify:imports && npm run typecheck && npm test && npm run test:contract",
     "verify:imports": "node scripts/verify-no-core-imports.mjs",

@@ -1,11 +1,64 @@
 # @waggle-ai/sdk
 
-Local working directory for the independent `CrewBeeLab/waggle-ai-sdk` repository.
+Official TypeScript SDK for Waggle's Project-first governed Agent Control Plane.
 
-`@waggle-ai/sdk` is the public developer interface for Waggle. It provides typed client APIs, contracts, schemas, validators, events, tool-provider helpers, webhooks, testing utilities, examples, and documentation.
+The SDK is the public integration layer for products such as Honeydo: create or upsert a `Project`, run an `AgentPackage`, stream `RunEvent`s, decide confirmations, fetch evidence, and run doctor diagnostics. External products do **not** need to pass or store `workspaceId`; Waggle manages Workspace, RunWorkspaceView, RunPermissionBoundary, Tool Proxy, Trace, Audit, and Evidence internally.
 
-It does not run agents, enforce final permissions locally, replace Tool Proxy, import Waggle core, or replace Product Backend.
+## Install
 
-Waggle positioning baseline: Waggle is a product-native Governed Agent Runtime / Agent Control Plane. The SDK mirrors public protocol artifacts for ProductIntegration, AgentPackage, ToolDefinition, RunPermissionBoundary views, events, proposals, validators, and positioning constants; it does not become a runtime, PI wrapper, permission judge, Tool Proxy, or product backend.
+```bash
+pnpm add @waggle-ai/sdk
+```
 
-The package is intentionally single-package at the repository root: source lives in `src/`, not `packages/sdk/`.
+## Honeydo-style managed Project run
+
+```ts
+import { createWaggleInteractiveClient } from "@waggle-ai/sdk/interactive";
+
+const waggle = createWaggleInteractiveClient({
+  apiBaseUrl: process.env.WAGGLE_URL ?? "http://127.0.0.1:8787",
+  auth: { type: "bearer", token: process.env.WAGGLE_TOKEN ?? "dev" }
+});
+
+const project = await waggle.resolveProject({
+  displayName: "Yong's Honeydo Project",
+  kind: "managed_project",
+  source: { type: "managed" }
+});
+
+const run = await waggle.createRun({
+  projectId: project.projectId,
+  agentPackageId: "honeydo.todo-manager",
+  actorRef: "user:yong",
+  input: { task: "整理我本周的待办事项" },
+  idempotencyKey: "honeydo:user:yong:msg:001"
+});
+
+for await (const state of waggle.watchRun(run.runId)) {
+  console.log(state.status, state.lastSequence);
+}
+
+const evidence = await waggle.fetchEvidence(run.runId);
+```
+
+## Subpaths
+
+```text
+@waggle-ai/sdk              browser-safe root exports
+@waggle-ai/sdk/client       typed HTTP client
+@waggle-ai/sdk/events       RunEvent parser/reducer helpers
+@waggle-ai/sdk/interactive  Project/run/stream/confirmation/evidence helpers
+@waggle-ai/sdk/view         Run inspector view models
+@waggle-ai/sdk/doctor       compatibility/doctor diagnostics
+@waggle-ai/sdk/node         node-only local project helpers
+@waggle-ai/sdk/testing      fixtures and contract test helpers
+```
+
+## Boundary guarantees
+
+- HTTP/SSE-first only; no in-process `ControlPlane.app.fetch` public transport.
+- SDK does not import Waggle core/runtime/control-plane.
+- SDK does not compile RunPermissionBoundary, replace Tool Proxy, execute tools, own business writes, or store raw secrets.
+- Node helpers are isolated under `@waggle-ai/sdk/node`; browser-safe root exports do not expose local filesystem helpers.
+
+Run `pnpm check` before publishing.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   validateAgentPackageManifest,
+  validateCreateProjectRequest,
   validateCreateProjectRunRequest,
   validateNoDeprecatedBoundaryTerms,
   validateNoForbiddenAgentPackagePatterns,
@@ -18,6 +19,7 @@ test("manifest validators enforce semantic contract preflight", () => {
   assert.equal(validateAgentPackageManifest(validAgentPackage()).ok, true);
   assert.equal(validateAgentPackageManifest(validDocumentStyleAgentPackage()).ok, true);
   assert.equal(validateToolDefinition(validToolDefinition()).ok, true);
+  assert.equal(validateCreateProjectRequest(validProjectRequest()).ok, true);
   assert.equal(validateCreateProjectRunRequest(validProjectRunRequest()).ok, true);
   assert.equal(validateRunEvent(validRunEvent()).ok, true);
   assert.equal(validateRunPermissionBoundaryView(validRunPermissionBoundary()).ok, true);
@@ -34,6 +36,13 @@ test("Project-first run validator blocks internal Workspace identifiers", () => 
   const report = validateCreateProjectRunRequest({ ...validProjectRunRequest(), workspaceId: "workspace_internal_1" });
   assert.equal(report.ok, false);
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_PROJECT_RUN_INTERNAL_WORKSPACE_ID"));
+});
+
+test("Project validator accepts public source shorthand and rejects internal workspace ids", () => {
+  assert.equal(validateCreateProjectRequest({ displayName: "repo", kind: "coding_project", source: { type: "local_fs", rootPath: "/repo" } }).ok, true);
+  const report = validateCreateProjectRequest({ displayName: "repo", defaultWorkspaceId: "workspace_internal_1" });
+  assert.equal(report.ok, false);
+  assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_PROJECT_INTERNAL_WORKSPACE_ID"));
 });
 
 test("regression validators block deprecated or forbidden public patterns", () => {
@@ -144,6 +153,17 @@ function validProjectRunRequest() {
     actorRef: "user:sample",
     input: { message: "Run the sample assistant" },
     idempotencyKey: "idem_project_run_1",
+  };
+}
+
+function validProjectRequest() {
+  return {
+    displayName: "Sample Project",
+    kind: "managed_project",
+    externalRef: "sample:project",
+    external: { provider: "sample", externalRef: "sample:project" },
+    source: { type: "managed" },
+    policy: { memorySharing: "within_project" },
   };
 }
 

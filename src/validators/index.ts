@@ -109,6 +109,28 @@ export function validateCreateProjectRunRequest(value: unknown): ValidationRepor
   return reportFromDiagnostics(diagnostics);
 }
 
+export function validateCreateProjectRequest(value: unknown): ValidationReport {
+  const base = validateObject(value, "project-request");
+  if (!base.ok) return base;
+  const record = asRecord(value);
+  const diagnostics: ValidationDiagnostic[] = [];
+
+  if (!isNonEmptyString(record.displayName)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_DISPLAY_NAME", "$.displayName", "Project creation requires displayName."));
+  if (record.kind !== undefined && !isProjectKind(record.kind)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_KIND", "$.kind", "Project kind must be a supported Waggle Project kind."));
+  if ("workspaceId" in record || "defaultWorkspaceId" in record || "workspaceViewId" in record) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_INTERNAL_WORKSPACE_ID", "$", "Ordinary SDK project creation must not send internal Workspace identifiers."));
+  const topLevelSource = asRecord(record.source);
+  const workspace = asRecord(record.workspace);
+  const workspaceSource = asRecord(workspace.source);
+  if (record.source !== undefined && !isProjectSource(topLevelSource)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SOURCE", "$.source", "Project source must be local_fs, object_store, product_api, or managed."));
+  if (workspace.source !== undefined && !isProjectSource(workspaceSource)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_WORKSPACE_SOURCE", "$.workspace.source", "Project workspace source must be local_fs, object_store, product_api, or managed."));
+  if (record.externalRef !== undefined && !isNonEmptyString(record.externalRef)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_EXTERNAL_REF", "$.externalRef", "Project externalRef must be a non-empty string when provided."));
+  const external = asRecord(record.external);
+  if (record.external !== undefined && !isRecord(record.external)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_EXTERNAL", "$.external", "Project external metadata must be an object."));
+  if ((record.externalRef !== undefined || external.externalRef !== undefined) && !isNonEmptyString(external.provider)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_EXTERNAL_PROVIDER", "$.external.provider", "Project externalRef upsert requires external.provider."));
+
+  return reportFromDiagnostics(diagnostics);
+}
+
 export function validateBusinessEffectProposal(value: unknown): ValidationReport {
   return hasLiteral(value, "kind", "business_effect_proposal") ? okReport() : errorReport("WAGGLE_PROPOSAL_INVALID", "$.kind", "BusinessEffectProposal kind must be business_effect_proposal.");
 }
@@ -190,6 +212,17 @@ function requiresConfirmation(riskLevel: string, effect: string): boolean {
 
 function requiresIdempotency(effect: string): boolean {
   return effect === "write" || effect === "destructive" || effect === "system";
+}
+
+function isProjectKind(value: unknown): boolean {
+  return value === "coding_project" || value === "managed_project" || value === "document_project" || value === "case_project" || value === "generic_project";
+}
+
+function isProjectSource(value: Record<string, unknown>): boolean {
+  if (value.type === "managed") return true;
+  if (value.type === "local_fs") return isNonEmptyString(value.rootPath);
+  if (value.type === "object_store" || value.type === "product_api") return isNonEmptyString(value.rootUri);
+  return false;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

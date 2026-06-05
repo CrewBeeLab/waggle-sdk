@@ -108,7 +108,7 @@ export function createWaggleInteractiveClient(options: WaggleInteractiveClientOp
       const request: CreateProjectRequest = {
         displayName: input.displayName ?? displayNameFromSource(source) ?? "Waggle Project",
         ...(input.kind === undefined ? {} : { kind: input.kind }),
-        ...(source === undefined ? {} : { workspace: { source } })
+        ...(source === undefined ? {} : { source })
       };
       return (await sdk.projects.create(request)).project;
     },

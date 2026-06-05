@@ -1,7 +1,36 @@
 # @waggle-ai/sdk Overview
 
-`@waggle-ai/sdk` is Waggle's public integration contract surface. The implementation starts as a skeleton in this workspace and should be filled from protocol artifacts, not from Waggle core internals.
+`@waggle-ai/sdk` is Waggle's public integration contract surface. It is the only official TypeScript SDK and is designed for external products, CLI, Desktop, and Web clients that connect to the Control Plane over HTTP/SSE.
 
 The repository is a single-package SDK repository. Public source lives directly under `src/`; `packages/` is reserved for a future multi-package split.
 
 The SDK follows the Waggle product positioning baseline: Product Backend owns business data and final writes, Waggle owns Agent runtime governance, Tool Proxy is the only tool-call enforcement exit, and RunPermissionBoundary is the only formal per-run execution boundary. SDK validators intentionally reject deprecated boundary terms, mode-based AgentPackage routing, broad tool buckets, direct business-write grants, and public contracts that try to bypass Tool Proxy.
+
+## Project-first external integration
+
+External products should create or upsert a Project and then create runs using either `projectId` or inline `project` externalRef upsert. Ordinary public SDK inputs must not contain `workspaceId`, `defaultWorkspaceId`, or `workspaceViewId`.
+
+```ts
+import { createWaggleClient } from "@waggle-ai/sdk/client";
+
+const client = createWaggleClient({ baseUrl: "https://waggle.example", auth: { type: "bearer", token } });
+
+const { project } = await client.projects.upsert({
+  displayName: "Honeydo default project",
+  kind: "managed_project",
+  external: { provider: "honeydo", externalRef: "honeydo:user:yong:default" },
+  source: { type: "managed" }
+});
+
+const run = await client.runs.create({
+  projectId: project.projectId,
+  agentPackageId: "honeydo.todo-manager",
+  actorRef: "user:yong",
+  input: { task: "整理本周待办" },
+  idempotencyKey: "honeydo:user:yong:msg:001"
+});
+```
+
+## Doctor and evidence
+
+Use `runWaggleDoctor(client)` before a production rollout and `client.runs.evidence(runId)` / `interactive.fetchEvidence(runId)` for run inspection. Evidence is a governance export; it is not a business database payload and must remain redacted.

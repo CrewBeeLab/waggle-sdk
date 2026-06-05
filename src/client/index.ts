@@ -84,6 +84,7 @@ export interface RunEventsOptions {
 
 export interface WaggleClient {
   readonly client: { bootstrap(): Promise<ClientBootstrapResponse>; compatibility(): Promise<ClientCompatibilityResponse> };
+  readonly doctor: { get(): Promise<JsonObject>; project(projectId: string): Promise<JsonObject> };
   readonly callbacks: { listDeliveries(): Promise<CallbackDeliveriesResponse>; deliverNext(): Promise<CallbackDeliveryResult> };
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
@@ -97,6 +98,7 @@ export interface WaggleClient {
     get(projectId: string): Promise<ProjectResponse>;
     patch(projectId: string, request: PatchProjectRequest): Promise<ProjectResponse>;
     archive(projectId: string): Promise<ProjectResponse>;
+    doctor(projectId: string): Promise<JsonObject>;
     agentPackages(projectId: string): Promise<JsonObject>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
     getSession(projectId: string, sessionId: string): Promise<JsonObject>;
@@ -149,6 +151,7 @@ export interface WaggleClient {
     eventStreamPath(runId: string, afterSequence?: number): string;
     trace(runId: string): Promise<JsonObject>;
     audit(runId: string): Promise<JsonObject>;
+    evidence(runId: string): Promise<JsonObject>;
     toolCalls(runId: string): Promise<JsonObject>;
     permissionDecisions(runId: string): Promise<JsonObject>;
     permissions(runId: string): Promise<RunPermissionsResponse>;
@@ -184,6 +187,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       bootstrap: () => get<ClientBootstrapResponse>("/waggle/v1/client/bootstrap"),
       compatibility: () => get<ClientCompatibilityResponse>("/waggle/v1/client/compatibility"),
     },
+    doctor: {
+      get: () => get<JsonObject>("/waggle/v1/doctor"),
+      project: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
+    },
     callbacks: {
       listDeliveries: () => get<CallbackDeliveriesResponse>("/waggle/v1/callback-deliveries"),
       deliverNext: () => post<CallbackDeliveryResult>("/waggle/v1/callback-deliveries/deliver-next"),
@@ -214,6 +221,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       get: (projectId) => get<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`),
       patch: (projectId, projectPatch) => patch<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`, projectPatch),
       archive: (projectId) => post<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}/archive`),
+      doctor: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
       getSession: (projectId, sessionId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}`),
@@ -259,6 +267,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       eventStreamPath: (runId, afterSequence) => `/waggle/v1/runs/${encode(runId)}/events:stream${afterSequence === undefined ? "" : `?after=${encode(String(afterSequence))}`}`,
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
+      evidence: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/evidence`),
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
       permissionDecisions: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permission-decisions`),
       permissions: (runId) => get<RunPermissionsResponse>(`/waggle/v1/runs/${encode(runId)}/permissions`),

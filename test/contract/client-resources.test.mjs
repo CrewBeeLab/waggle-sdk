@@ -21,6 +21,8 @@ import {
 test("SDK client publishes resource route metadata for drift checks", () => {
   const routeKeys = new Set(waggleClientResourceRoutes.map((route) => `${route.method} ${route.path}`));
   assert.ok(routeKeys.has("GET /waggle/v1/compatibility"));
+  assert.ok(routeKeys.has("GET /waggle/v1/doctor"));
+  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/doctor"));
   assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects"));
@@ -32,6 +34,7 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/evidence"));
   assert.ok(routeKeys.has("GET /waggle/v1/confirmations/{confirmationId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
@@ -117,16 +120,18 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.health.get();
   await client.compatibility.get();
   await client.protocol.openapi();
+  await client.doctor.get();
   await client.protocol.schema("BusinessEffectProposal");
   await client.traces.get("run_1");
   await client.audits.get("run_1");
   await client.projects.list();
   await client.projects.list({ source: { type: "local_fs", rootPath: "/repo" } });
-  await client.projects.create({ displayName: "Sample Project", workspace: { source: { type: "managed" } } });
-  await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, workspace: { source: { type: "managed" } } });
+  await client.projects.create({ displayName: "Sample Project", source: { type: "managed" } });
+  await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, source: { type: "managed" } });
   await client.projects.get("project_sample_1");
   await client.projects.patch("project_sample_1", { displayName: "Patched Project" });
   await client.projects.archive("project_sample_1");
+  await client.projects.doctor("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
   await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
   await client.projects.getSession("project_sample_1", "session_1");
@@ -139,6 +144,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.runs.create({ projectId: "project_sample_1", agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by direct route" }, idempotencyKey: "idem_direct_project_run" });
   await client.runs.createForSession({ sessionId: "session_1", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
   await client.runs.runPermissionBoundary("run_1");
+  await client.runs.evidence("run_1");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
   await client.confirmations.get("proposal_1");
@@ -149,6 +155,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/health",
     "GET /waggle/v1/compatibility",
     "GET /waggle/v1/openapi.json",
+    "GET /waggle/v1/doctor",
     "GET /waggle/v1/schemas/BusinessEffectProposal.json",
     "GET /waggle/v1/runs/run_1/trace",
     "GET /waggle/v1/runs/run_1/audit",
@@ -159,6 +166,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/projects/project_sample_1",
     "PATCH /waggle/v1/projects/project_sample_1",
     "POST /waggle/v1/projects/project_sample_1/archive",
+    "GET /waggle/v1/projects/project_sample_1/doctor",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
     "POST /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions/session_1",
@@ -171,13 +179,14 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/runs",
     "POST /waggle/v1/sessions/session_1/runs",
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
+    "GET /waggle/v1/runs/run_1/evidence",
     "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",
     "GET /waggle/v1/confirmations/proposal_1",
     "POST /waggle/v1/confirmations/proposal_1/decide",
     "POST /waggle/v1/explain/tool-call",
   ]);
-  assert.equal(new URL(calls[7].url).search, "?sourceType=local_fs&rootPath=%2Frepo");
+  assert.equal(new URL(calls[8].url).search, "?sourceType=local_fs&rootPath=%2Frepo");
   const directProjectRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/runs").body);
   assert.equal(directProjectRunBody.projectId, "project_sample_1");
   assert.equal("workspaceId" in directProjectRunBody, false);
