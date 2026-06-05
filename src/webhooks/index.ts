@@ -16,6 +16,16 @@ export interface VerifyWebhookRequestOptions {
   readonly timestampHeader?: string;
 }
 
+const webhookHeaderNames = {
+  deliveryId: "x-waggle-delivery-id",
+  eventId: "x-waggle-event-id",
+  eventType: "x-waggle-event-type",
+  timestamp: "x-waggle-timestamp",
+  signature: "x-waggle-signature"
+} as const;
+
+const webhookSignaturePrefix = "sha256=";
+
 export async function verifyWebhookRequest(headers: Headers, options: VerifyWebhookRequestOptions = {}): Promise<WebhookVerificationResult> {
   if (options.serviceToken !== undefined && headers.get("authorization") !== `Bearer ${options.serviceToken}`) {
     return { ok: false, reason: "invalid_service_token" };
@@ -23,21 +33,21 @@ export async function verifyWebhookRequest(headers: Headers, options: VerifyWebh
   if (options.hmacSecret !== undefined) {
     const body = options.body;
     if (body === undefined) return { ok: false, reason: "webhook_body_required" };
-    const timestampHeader = options.timestampHeader ?? "x-waggle-timestamp";
-    const signatureHeader = options.signatureHeader ?? "x-waggle-signature";
+    const timestampHeader = options.timestampHeader ?? webhookHeaderNames.timestamp;
+    const signatureHeader = options.signatureHeader ?? webhookHeaderNames.signature;
     const timestamp = headers.get(timestampHeader);
     const signature = headers.get(signatureHeader);
     if (timestamp === null || signature === null) return { ok: false, reason: "missing_webhook_signature_headers" };
-    if (!timestampWithinTolerance(timestamp, options.now ?? new Date(), options.toleranceSeconds ?? 300)) {
+    if (!isWebhookTimestampWithinTolerance(timestamp, options.now ?? new Date(), options.toleranceSeconds ?? 300)) {
       return { ok: false, reason: "webhook_timestamp_out_of_tolerance" };
     }
-    if (!await verifyHmacSignature(options.hmacSecret, `${timestamp}.${body}`, signature)) {
+    if (!await verifyWebhookHmacSignature(options.hmacSecret, `${timestamp}.${body}`, signature)) {
       return { ok: false, reason: "invalid_webhook_signature" };
     }
   }
-  const deliveryId = headers.get("x-waggle-delivery-id") ?? undefined;
-  const eventId = headers.get("x-waggle-event-id") ?? undefined;
-  const eventType = headers.get("x-waggle-event-type") ?? undefined;
+  const deliveryId = headers.get(webhookHeaderNames.deliveryId) ?? undefined;
+  const eventId = headers.get(webhookHeaderNames.eventId) ?? undefined;
+  const eventType = headers.get(webhookHeaderNames.eventType) ?? undefined;
   return {
     ok: true,
     ...(deliveryId === undefined ? {} : { deliveryId }),
@@ -46,7 +56,7 @@ export async function verifyWebhookRequest(headers: Headers, options: VerifyWebh
   };
 }
 
-async function verifyHmacSignature(secret: string, signedPayload: string, expectedSignature: string): Promise<boolean> {
+async function verifyWebhookHmacSignature(secret: string, signedPayload: string, expectedSignature: string): Promise<boolean> {
   const cryptoApi = globalThis.crypto;
   if (!cryptoApi?.subtle) return false;
   try {
@@ -60,14 +70,14 @@ async function verifyHmacSignature(secret: string, signedPayload: string, expect
   }
 }
 
-function timestampWithinTolerance(timestamp: string, now: Date, toleranceSeconds: number): boolean {
+function isWebhookTimestampWithinTolerance(timestamp: string, now: Date, toleranceSeconds: number): boolean {
   const parsed = Date.parse(timestamp);
   if (!Number.isFinite(parsed)) return false;
   return Math.abs(now.getTime() - parsed) <= toleranceSeconds * 1_000;
 }
 
 function normalizeSignature(signature: string): string {
-  return signature.startsWith("sha256=") ? signature.slice("sha256=".length) : signature;
+  return signature.startsWith(webhookSignaturePrefix) ? signature.slice(webhookSignaturePrefix.length) : signature;
 }
 
 function bytesToHex(bytes: Uint8Array): string {
