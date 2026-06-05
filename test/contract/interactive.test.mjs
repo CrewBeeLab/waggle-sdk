@@ -10,7 +10,7 @@ test("SDK interactive layer uses HTTP/SSE endpoints and reduces run stream event
     calls.push(`${init.method ?? "GET"} ${path}`);
     if (path === "/waggle/v1/client/bootstrap") return jsonResponse({ server: { version: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7" }, capabilities: { eventStream: "sse", confirmation: true, projects: true } });
     if (path === "/waggle/v1/client/compatibility") return jsonResponse({ compatibility: { status: "compatible" }, streaming: { preferred: "sse" } });
-    if (path === "/waggle/v1/runs/run_1/events/stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_1\",\"sequence\":1,\"type\":\"run.succeeded\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+    if (path === "/waggle/v1/runs/run_1/events:stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_1\",\"sequence\":1,\"type\":\"run.succeeded\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
     if (path === "/waggle/v1/runs/run_1") return jsonResponse({ id: "run_1", status: "succeeded" });
     return jsonResponse({ error: "not_found" }, 404);
   };
@@ -23,7 +23,7 @@ test("SDK interactive layer uses HTTP/SSE endpoints and reduces run stream event
 
   assert.ok(calls.includes("GET /waggle/v1/client/bootstrap"));
   assert.ok(calls.includes("GET /waggle/v1/client/compatibility"));
-  assert.ok(calls.includes("GET /waggle/v1/runs/run_1/events/stream"));
+  assert.ok(calls.includes("GET /waggle/v1/runs/run_1/events:stream"));
   assert.equal(states.at(-1)?.completed, true);
   assert.equal(states.at(-1)?.lastSequence, 1);
 });
@@ -35,8 +35,8 @@ test("SDK interactive layer creates local projects and falls back to polling aft
     const path = parsed.pathname;
     calls.push(`${init.method ?? "GET"} ${path}${parsed.search}`);
     if (path === "/waggle/v1/projects" && (init.method ?? "GET") === "GET") return jsonResponse({ projects: [] });
-    if (path === "/waggle/v1/projects" && init.method === "POST") return jsonResponse({ project: { projectId: "prj_1", displayName: "repo", kind: "coding_project", status: "active", workspace: { rootUri: "file:///repo", rootPath: "/repo" }, createdAt: "2026-06-05T00:00:00.000Z", updatedAt: "2026-06-05T00:00:00.000Z" } }, 201);
-    if (path === "/waggle/v1/runs/run_2/events/stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_2\",\"sequence\":1,\"type\":\"run.running\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\nevent: run.heartbeat\ndata: {\"runId\":\"run_2\",\"after\":1}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+    if (path === "/waggle/v1/projects" && init.method === "POST") return jsonResponse({ project: { projectId: "prj_1", displayName: "repo", kind: "coding_project", status: "active", source: { type: "local_fs", rootPath: "/repo" }, createdAt: "2026-06-05T00:00:00.000Z", updatedAt: "2026-06-05T00:00:00.000Z" } }, 201);
+    if (path === "/waggle/v1/runs/run_2/events:stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_2\",\"sequence\":1,\"type\":\"run.running\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\nevent: run.heartbeat\ndata: {\"runId\":\"run_2\",\"after\":1}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
     if (path === "/waggle/v1/runs/run_2/events") return jsonResponse({ events: [{ id: "trace_2", runId: "run_2", sessionId: "session_1", sequence: 2, type: "run.succeeded", timestamp: "2026-06-05T00:00:01.000Z", payload: {}, visibility: "product" }] });
     if (path === "/waggle/v1/runs/run_2") return jsonResponse({ id: "run_2", status: "succeeded" });
     return jsonResponse({ error: "not_found" }, 404);
@@ -51,7 +51,7 @@ test("SDK interactive layer creates local projects and falls back to polling aft
 
   assert.ok(calls.includes("GET /waggle/v1/projects?sourceType=local_fs&rootPath=%2Frepo"));
   assert.ok(calls.includes("POST /waggle/v1/projects"));
-  assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events/stream"));
+  assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events:stream"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events"));
   assert.equal(states.at(-1)?.completed, true);
   assert.equal(states.at(-1)?.lastSequence, 2);

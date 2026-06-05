@@ -24,10 +24,15 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects"));
-  assert.equal(routeKeys.has("POST /waggle/v1/projects:upsert"), false);
+  assert.ok(routeKeys.has("POST /waggle/v1/projects:upsert"));
+  assert.ok(routeKeys.has("PATCH /waggle/v1/projects/{projectId}"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
+  assert.ok(routeKeys.has("GET /waggle/v1/confirmations/{confirmationId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
@@ -118,8 +123,14 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.projects.list();
   await client.projects.list({ source: { type: "local_fs", rootPath: "/repo" } });
   await client.projects.create({ displayName: "Sample Project", workspace: { source: { type: "managed" } } });
+  await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, workspace: { source: { type: "managed" } } });
   await client.projects.get("project_sample_1");
+  await client.projects.patch("project_sample_1", { displayName: "Patched Project" });
+  await client.projects.archive("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
+  await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
+  await client.projects.getSession("project_sample_1", "session_1");
+  await client.projects.closeSession("project_sample_1", "session_1");
   await client.projects.createRun("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by project route" }, idempotencyKey: "idem_project_route" });
   await client.productIntegrations.list();
   await client.productIntegrations.verify("sample-product");
@@ -130,6 +141,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.runs.runPermissionBoundary("run_1");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
+  await client.confirmations.get("proposal_1");
+  await client.confirmations.decide("proposal_1", { decision: "approve", decidedBy: "user_1" });
   await client.explain.toolCall({ runId: "run_1", toolName: "sample.resources.search" });
 
   assert.deepEqual(calls.map((call) => `${call.method} ${new URL(call.url).pathname}`), [
@@ -142,8 +155,14 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/projects",
     "GET /waggle/v1/projects",
     "POST /waggle/v1/projects",
+    "POST /waggle/v1/projects:upsert",
     "GET /waggle/v1/projects/project_sample_1",
+    "PATCH /waggle/v1/projects/project_sample_1",
+    "POST /waggle/v1/projects/project_sample_1/archive",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
+    "POST /waggle/v1/projects/project_sample_1/sessions",
+    "GET /waggle/v1/projects/project_sample_1/sessions/session_1",
+    "POST /waggle/v1/projects/project_sample_1/sessions/session_1/close",
     "POST /waggle/v1/projects/project_sample_1/runs",
     "GET /waggle/v1/product-integrations",
     "POST /waggle/v1/product-integrations/sample-product/verify",
@@ -154,6 +173,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
     "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",
+    "GET /waggle/v1/confirmations/proposal_1",
+    "POST /waggle/v1/confirmations/proposal_1/decide",
     "POST /waggle/v1/explain/tool-call",
   ]);
   assert.equal(new URL(calls[7].url).search, "?sourceType=local_fs&rootPath=%2Frepo");

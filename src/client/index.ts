@@ -8,6 +8,7 @@ import type {
   ClientCompatibilityResponse,
   ConfirmationDecisionRequest,
   ConfirmationResult,
+  CreateProjectSessionRequest,
   CreateProjectRequest,
   CreateProjectRunRequest,
   CreateSessionRunRequest,
@@ -15,6 +16,7 @@ import type {
   JsonObject,
   ListProjectsRequest,
   ListProjectsResponse,
+  PatchProjectRequest,
   PermissionExplainRequest,
   ProductIntegrationManifest,
   ProjectRunResponse,
@@ -91,8 +93,14 @@ export interface WaggleClient {
   readonly projects: {
     list(options?: ListProjectsRequest): Promise<ListProjectsResponse>;
     create(request: CreateProjectRequest): Promise<ProjectResponse>;
+    upsert(request: CreateProjectRequest): Promise<ProjectResponse & { status?: "created" | "updated" }>;
     get(projectId: string): Promise<ProjectResponse>;
+    patch(projectId: string, request: PatchProjectRequest): Promise<ProjectResponse>;
+    archive(projectId: string): Promise<ProjectResponse>;
     agentPackages(projectId: string): Promise<JsonObject>;
+    createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
+    getSession(projectId: string, sessionId: string): Promise<JsonObject>;
+    closeSession(projectId: string, sessionId: string, body?: JsonObject): Promise<JsonObject>;
     createRun(projectId: string, request: Omit<CreateProjectRunRequest, "projectId">): Promise<ProjectRunResponse>;
   };
   readonly productIntegrations: {
@@ -151,6 +159,10 @@ export interface WaggleClient {
     confirmLegacy(runId: string, body: ConfirmationResult): Promise<JsonObject>;
     decideConfirmation(runId: string, confirmationId: string, body: ConfirmationDecisionRequest): Promise<JsonObject>;
   };
+  readonly confirmations: {
+    get(confirmationId: string): Promise<JsonObject>;
+    decide(confirmationId: string, body: ConfirmationDecisionRequest): Promise<JsonObject>;
+  };
   readonly explain: {
     permission(request: PermissionExplainRequest): Promise<JsonObject>;
     runPermissionBoundary(request: JsonObject): Promise<JsonObject>;
@@ -198,8 +210,14 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
     projects: {
       list: (listOptions) => get<ListProjectsResponse>(`/waggle/v1/projects${projectListQuery(listOptions)}`),
       create: (projectRequest) => post<ProjectResponse>("/waggle/v1/projects", projectRequest),
+      upsert: (projectRequest) => post<ProjectResponse & { status?: "created" | "updated" }>("/waggle/v1/projects:upsert", projectRequest),
       get: (projectId) => get<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`),
+      patch: (projectId, projectPatch) => patch<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`, projectPatch),
+      archive: (projectId) => post<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}/archive`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
+      createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
+      getSession: (projectId, sessionId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}`),
+      closeSession: (projectId, sessionId, body) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}/close`, body),
       createRun: (projectId, runRequest) => post<ProjectRunResponse>(`/waggle/v1/projects/${encode(projectId)}/runs`, runRequest),
     },
     agentPackages: {
@@ -238,7 +256,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
       execute: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/execute`, body),
       events: (runId, eventOptions) => listRunEvents(get, runId, eventOptions),
-      eventStreamPath: (runId, afterSequence) => `/waggle/v1/runs/${encode(runId)}/events/stream${afterSequence === undefined ? "" : `?after=${encode(String(afterSequence))}`}`,
+      eventStreamPath: (runId, afterSequence) => `/waggle/v1/runs/${encode(runId)}/events:stream${afterSequence === undefined ? "" : `?after=${encode(String(afterSequence))}`}`,
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
@@ -250,6 +268,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       confirmations: (runId) => get<RunConfirmationsResponse>(`/waggle/v1/runs/${encode(runId)}/confirmations`),
       confirmLegacy: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations`, body),
       decideConfirmation: (runId, confirmationId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations/${encode(confirmationId)}/decide`, body),
+    },
+    confirmations: {
+      get: (confirmationId) => get<JsonObject>(`/waggle/v1/confirmations/${encode(confirmationId)}`),
+      decide: (confirmationId, body) => post<JsonObject>(`/waggle/v1/confirmations/${encode(confirmationId)}/decide`, body),
     },
     explain: {
       permission: (permissionRequest) => post<JsonObject>("/waggle/v1/explain/permission", permissionRequest),

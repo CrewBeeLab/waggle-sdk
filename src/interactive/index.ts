@@ -163,7 +163,7 @@ function isPendingConfirmation(confirmation: JsonObject): boolean {
 
 function findExistingProjectBySource(projects: readonly PublicProjectView[], source: ProjectSource): PublicProjectView | undefined {
   const key = projectSourceKey(source);
-  return projects.find((project) => projectSourceKey(project.workspace?.source) === key);
+  return projects.find((project) => projectSourceKey(project.source) === key);
 }
 
 function projectSourceKey(source: ProjectSource | undefined): string | undefined {

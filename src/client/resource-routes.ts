@@ -19,8 +19,14 @@ export const waggleClientResourceRoutes = [
 
   { method: "GET", path: "/waggle/v1/projects", resource: "projects.list" },
   { method: "POST", path: "/waggle/v1/projects", resource: "projects.create" },
+  { method: "POST", path: "/waggle/v1/projects:upsert", resource: "projects.upsert" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}", resource: "projects.get" },
+  { method: "PATCH", path: "/waggle/v1/projects/{projectId}", resource: "projects.patch" },
+  { method: "POST", path: "/waggle/v1/projects/{projectId}/archive", resource: "projects.archive" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/agent-packages", resource: "projects.agentPackages" },
+  { method: "POST", path: "/waggle/v1/projects/{projectId}/sessions", resource: "projects.createSession" },
+  { method: "GET", path: "/waggle/v1/projects/{projectId}/sessions/{sessionId}", resource: "projects.getSession" },
+  { method: "POST", path: "/waggle/v1/projects/{projectId}/sessions/{sessionId}/close", resource: "projects.closeSession" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/runs", resource: "projects.createRun" },
 
   { method: "POST", path: "/waggle/v1/product-integrations", resource: "productIntegrations.create" },
@@ -61,6 +67,7 @@ export const waggleClientResourceRoutes = [
   { method: "POST", path: "/waggle/v1/runs/{runId}/cancel", resource: "runs.cancel" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/execute", resource: "runs.execute" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/events", resource: "runs.events" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/events:stream", resource: "runs.eventStreamCanonical" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/events/stream", resource: "runs.eventStream" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/trace", resource: "runs.trace" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/audit", resource: "runs.audit" },
@@ -73,6 +80,8 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/runs/{runId}/confirmations", resource: "runs.confirmations" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/confirmations", resource: "runs.confirmLegacy" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/confirmations/{confirmationId}/decide", resource: "runs.decideConfirmation" },
+  { method: "GET", path: "/waggle/v1/confirmations/{confirmationId}", resource: "confirmations.get" },
+  { method: "POST", path: "/waggle/v1/confirmations/{confirmationId}/decide", resource: "confirmations.decide" },
 
   { method: "POST", path: "/waggle/v1/explain/permission", resource: "explain.permission" },
   { method: "POST", path: "/waggle/v1/explain/run-permission-boundary", resource: "explain.runPermissionBoundary" },

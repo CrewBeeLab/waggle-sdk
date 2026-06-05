@@ -100,7 +100,7 @@ export function validateCreateProjectRunRequest(value: unknown): ValidationRepor
   const record = asRecord(value);
   const diagnostics: ValidationDiagnostic[] = [];
 
-  if (!isNonEmptyString(record.projectId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PROJECT_ID", "$.projectId", "Project-first run creation requires a Waggle projectId."));
+  if (!isNonEmptyString(record.projectId) && !isRecord(record.project)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PROJECT_REF", "$", "Project-first run creation requires a Waggle projectId or inline project externalRef upsert request."));
   if (!isNonEmptyString(record.agentPackageId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PACKAGE_ID", "$.agentPackageId", "Project-first run creation requires agentPackageId."));
   if (!isNonEmptyString(record.actorRef)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_ACTOR", "$.actorRef", "Project-first run creation requires actorRef."));
   if (!isRecord(record.input)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_INPUT", "$.input", "Project-first run input must be an object payload."));

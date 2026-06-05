@@ -48,9 +48,12 @@ export interface BusinessEffectProposal {
 
 export type AgentRunStatus =
   | "created"
+  | "project_resolved"
+  | "workspace_resolved"
   | "session_resolved"
   | "package_loaded"
   | "permission_boundary_compiled"
+  | "workspace_view_created"
   | "context_packed"
   | "worker_scheduled"
   | "running"
@@ -170,24 +173,26 @@ export type RiskLevel = "low" | "medium" | "high" | "critical" | "system";
 export type ProjectKind = "coding_project" | "managed_project" | "document_project" | "case_project" | "generic_project";
 export type ProjectStatus = "active" | "archived" | "deleted";
 
+export interface ProjectExternalRef {
+  provider: string;
+  tenantRef?: string;
+  projectRef?: string;
+  externalRef: string;
+}
+
 export type ProjectSource =
   | { type: "local_fs"; rootPath: string }
   | { type: "object_store"; rootUri: string }
   | { type: "product_api"; rootUri: string }
   | { type: "managed" };
 
-export interface PublicProjectWorkspaceView {
-  source?: ProjectSource;
-  rootUri: string;
-  rootPath?: string;
-}
-
 export interface PublicProjectView {
   projectId: string;
   displayName: string;
   kind: ProjectKind;
   status: ProjectStatus;
-  workspace?: PublicProjectWorkspaceView;
+  external?: ProjectExternalRef;
+  source?: ProjectSource;
   createdAt: string;
   updatedAt: string;
 }
@@ -207,9 +212,20 @@ export interface ProjectResponse {
 export interface CreateProjectRequest {
   displayName: string;
   kind?: ProjectKind;
+  externalRef?: string;
+  external?: Partial<ProjectExternalRef>;
   workspace?: {
     source?: ProjectSource;
   };
+  policy?: JsonObject;
+}
+
+export interface PatchProjectRequest {
+  displayName?: string;
+  status?: "active" | "archived";
+  externalRef?: string;
+  external?: Partial<ProjectExternalRef>;
+  policy?: JsonObject;
 }
 
 export interface ProductIntegrationManifest {
@@ -337,12 +353,13 @@ export interface AgentSessionRecord {
 export interface AgentRunRecord {
   id: string;
   sessionId: string;
+  projectId?: string;
   productId: string;
-  workspaceId: string;
   actorUserId: string;
   packageRef: PackageRef;
   status: AgentRunStatus;
   inputRef: string;
+  model?: ModelSelection;
   runPermissionBoundaryId?: string;
   workerId?: string;
   environmentId?: string;
@@ -352,6 +369,8 @@ export interface AgentRunRecord {
   createdAt: string;
   updatedAt?: string;
   failure?: JsonObject;
+  resultSummary?: JsonObject;
+  metadata?: JsonObject;
 }
 
 export interface ExecutionEnvironmentRef {
@@ -441,7 +460,8 @@ export interface AgentSessionResponse {
 }
 
 export interface CreateProjectRunRequest {
-  projectId: string;
+  projectId?: string;
+  project?: CreateProjectRequest;
   agentPackageId: string;
   actorRef: string;
   input: JsonObject;
@@ -469,18 +489,14 @@ export interface ProjectRunResponse {
   inputRef: string;
   idempotencyKey?: string;
   project: Omit<PublicProjectView, "workspace">;
-  workspace?: {
-    rootUri: string;
-    rootPath?: string;
-    cwdUri: string;
-    runDir: string;
-    scratchDir: string;
-    artifactDir: string;
-    patchDir: string;
-    contextDir: string;
-    accessMode: "read_only" | "staged_write" | "read_write";
-    overlayMode: "none" | "scratch" | "copy_on_write";
-  };
+}
+
+export interface CreateProjectSessionRequest {
+  id?: string;
+  agentPackageId: string;
+  agentPackageVersion?: string;
+  actorRef: string;
+  metadata?: JsonObject;
 }
 
 export interface CreateSessionRunRequest {
