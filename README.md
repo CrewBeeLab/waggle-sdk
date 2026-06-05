@@ -62,3 +62,13 @@ const evidence = await waggle.fetchEvidence(run.runId);
 - Node helpers are isolated under `@waggle-ai/sdk/node`; browser-safe root exports do not expose local filesystem helpers.
 
 Run `pnpm check` before publishing.
+
+## Publishing
+
+Releases follow the same tag-driven CI shape as CrewBee:
+
+1. Ensure `package.json` has the release version.
+2. Push a matching `vX.Y.Z` tag.
+3. GitHub Actions runs checks, packs the SDK, smoke-tests the tarball, and publishes to npm with `--access public --provenance`.
+
+The workflow expects an npm automation token in the repository secret `NODE_AUTH_TOKEN`.

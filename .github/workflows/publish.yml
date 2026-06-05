@@ -1,0 +1,151 @@
+name: publish
+run-name: "release ${{ github.ref_name }}"
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      npm_tag:
+        description: "npm dist-tag to publish"
+        required: false
+        default: "next"
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  publish:
+    if: github.repository == 'CrewBeeLab/waggle-ai-sdk'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate release metadata
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE_NAME=$(node -p "require('./package.json').name")
+          VERSION=$(node -p "require('./package.json').version")
+          TAG_NAME="${GITHUB_REF_NAME}"
+          DIST_TAG="${{ github.event.inputs.npm_tag || '' }}"
+
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            if [[ ! "$TAG_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z]+(\.[0-9A-Za-z]+)*)?)$ ]]; then
+              echo "::error::Release tags must use vX.Y.Z or vX.Y.Z-prerelease format."
+              exit 1
+            fi
+            TAG_VERSION="${BASH_REMATCH[1]}"
+            if [[ "$TAG_VERSION" != "$VERSION" ]]; then
+              echo "::error::Tag version ($TAG_VERSION) must match package.json version ($VERSION)."
+              exit 1
+            fi
+          fi
+
+          if [[ -z "$DIST_TAG" ]]; then
+            DIST_TAG="next"
+            if [[ "$VERSION" != *"-"* && "$VERSION" != *"-"* ]]; then
+              DIST_TAG="latest"
+            fi
+            if [[ "$VERSION" == *"-"* ]]; then
+              DIST_TAG=$(printf '%s' "$VERSION" | cut -d'-' -f2 | cut -d'.' -f1)
+            fi
+          fi
+
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/@waggle-ai%2fsdk/${VERSION}")
+          ALREADY_PUBLISHED="false"
+          if [[ "$STATUS" == "200" ]]; then
+            ALREADY_PUBLISHED="true"
+          fi
+
+          echo "package_name=$PACKAGE_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$DIST_TAG" >> "$GITHUB_OUTPUT"
+          echo "already_published=$ALREADY_PUBLISHED" >> "$GITHUB_OUTPUT"
+
+      - name: Run checks
+        run: pnpm check
+
+      - name: Pack release tarball
+        id: pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/release
+          TARBALL=$(npm pack --pack-destination .artifacts/release)
+          echo "tarball=.artifacts/release/$TARBALL" >> "$GITHUB_OUTPUT"
+
+      - name: Smoke test packed package imports
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/pack-smoke
+          cd .artifacts/pack-smoke
+          npm init -y >/dev/null
+          npm install "../release/$(basename '${{ steps.pack.outputs.tarball }}')" >/dev/null
+          node --input-type=module - <<'NODE'
+          import { createWaggleClient, runWaggleDoctor } from '@waggle-ai/sdk';
+          import { createWaggleInteractiveClient } from '@waggle-ai/sdk/interactive';
+          import { createLocalProjectRef } from '@waggle-ai/sdk/node';
+          if (typeof createWaggleClient !== 'function') throw new Error('root client export missing');
+          if (typeof runWaggleDoctor !== 'function') throw new Error('doctor export missing');
+          if (typeof createWaggleInteractiveClient !== 'function') throw new Error('interactive export missing');
+          if (typeof createLocalProjectRef !== 'function') throw new Error('node export missing');
+          NODE
+
+      - name: Publish npm package
+        if: steps.release.outputs.already_published != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NODE_AUTH_TOKEN }}
+          NPM_CONFIG_PROVENANCE: true
+          DIST_TAG: ${{ steps.release.outputs.dist_tag }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: npm publish "$TARBALL" --access public --provenance --tag "$DIST_TAG"
+
+      - name: Smoke test package fetched from npm registry
+        if: steps.release.outputs.already_published != 'true'
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p .artifacts/registry-smoke
+          for attempt in {1..12}; do
+            CACHE_DIR=".artifacts/npm-registry-cache-${attempt}"
+            if npm pack "@waggle-ai/sdk@${VERSION}" --pack-destination .artifacts/registry-smoke --prefer-online --cache "$CACHE_DIR"; then
+              break
+            fi
+            if [[ "$attempt" == "12" ]]; then
+              echo "::error::@waggle-ai/sdk@${VERSION} was not visible in the npm registry after retries."
+              exit 1
+            fi
+            sleep 10
+          done
+
+      - name: Create GitHub release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          prerelease: ${{ contains(steps.release.outputs.version, '-') }}
+          generate_release_notes: true
