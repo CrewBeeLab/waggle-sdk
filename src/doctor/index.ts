@@ -49,7 +49,7 @@ export async function runWaggleDoctor(client: WaggleClient, options: RunWaggleDo
 
   const compatibilityValue = compatibility.ok ? compatibility.value : undefined;
   if (compatibilityValue !== undefined) {
-    for (const issue of compatibilityValue.issues) diagnostics.push({ level: "error", code: "WAGGLE_COMPATIBILITY_ERROR", message: issue, suggestion: "Use a compatible @waggle-ai/sdk and Control Plane protocol version." });
+    for (const issue of compatibilityValue.issues) diagnostics.push({ level: "error", code: "WAGGLE_COMPATIBILITY_ERROR", message: issue, suggestion: "Use a compatible waggle-sdk and Control Plane protocol version." });
     for (const warning of compatibilityValue.warnings) diagnostics.push({ level: "warning", code: "WAGGLE_COMPATIBILITY_WARNING", message: warning });
   }
 

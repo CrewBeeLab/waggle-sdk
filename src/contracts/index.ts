@@ -329,7 +329,7 @@ export interface AgentPackageManifest {
   evals: readonly string[];
   examples?: readonly JsonObject[];
   sdkAuthoring?: {
-    validatedBy?: "@waggle-ai/sdk";
+    validatedBy?: "@crewbeelab/waggle-sdk";
     sdkVersion?: string;
     validationReportRef?: string;
   };

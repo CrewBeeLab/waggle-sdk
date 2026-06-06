@@ -1,4 +1,4 @@
-import { createWaggleInteractiveClient, runWaggleDoctor } from "@waggle-ai/sdk";
+import { createWaggleInteractiveClient, runWaggleDoctor } from "@crewbeelab/waggle-sdk";
 
 const apiBaseUrl = process.env.WAGGLE_URL ?? "http://127.0.0.1:8787";
 const token = process.env.WAGGLE_TOKEN;

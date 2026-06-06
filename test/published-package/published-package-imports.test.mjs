@@ -35,5 +35,5 @@ test("root export exposes browser-safe public SDK surface", async () => {
   assert.equal(typeof module.validateCreateProjectRunRequest, "function");
   assert.equal(typeof module.parseRunEvent, "function");
   assert.equal(typeof module.toBoundaryView, "function");
-  assert.equal("createLocalProjectRef" in module, false, "node helpers must remain under @waggle-ai/sdk/node only");
+  assert.equal("createLocalProjectRef" in module, false, "node helpers must remain under @crewbeelab/waggle-sdk/node only");
 });

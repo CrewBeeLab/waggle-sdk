@@ -1,4 +1,4 @@
-# @waggle-ai/sdk
+# @crewbeelab/waggle-sdk
 
 Official TypeScript SDK for Waggle's Project-first governed Agent Control Plane.
 
@@ -7,13 +7,13 @@ The SDK is the public integration layer for products such as Honeydo: create or 
 ## Install
 
 ```bash
-pnpm add @waggle-ai/sdk
+pnpm add @crewbeelab/waggle-sdk
 ```
 
 ## Honeydo-style managed Project run
 
 ```ts
-import { createWaggleInteractiveClient } from "@waggle-ai/sdk/interactive";
+import { createWaggleInteractiveClient } from "@crewbeelab/waggle-sdk/interactive";
 
 const waggle = createWaggleInteractiveClient({
   apiBaseUrl: process.env.WAGGLE_URL ?? "http://127.0.0.1:8787",
@@ -44,14 +44,14 @@ const evidence = await waggle.fetchEvidence(run.runId);
 ## Subpaths
 
 ```text
-@waggle-ai/sdk              browser-safe root exports
-@waggle-ai/sdk/client       typed HTTP client
-@waggle-ai/sdk/events       RunEvent parser/reducer helpers
-@waggle-ai/sdk/interactive  Project/run/stream/confirmation/evidence helpers
-@waggle-ai/sdk/view         Run inspector view models
-@waggle-ai/sdk/doctor       compatibility/doctor diagnostics
-@waggle-ai/sdk/node         node-only local project helpers
-@waggle-ai/sdk/testing      fixtures and contract test helpers
+@crewbeelab/waggle-sdk              browser-safe root exports
+@crewbeelab/waggle-sdk/client       typed HTTP client
+@crewbeelab/waggle-sdk/events       RunEvent parser/reducer helpers
+@crewbeelab/waggle-sdk/interactive  Project/run/stream/confirmation/evidence helpers
+@crewbeelab/waggle-sdk/view         Run inspector view models
+@crewbeelab/waggle-sdk/doctor       compatibility/doctor diagnostics
+@crewbeelab/waggle-sdk/node         node-only local project helpers
+@crewbeelab/waggle-sdk/testing      fixtures and contract test helpers
 ```
 
 ## Boundary guarantees
@@ -59,7 +59,7 @@ const evidence = await waggle.fetchEvidence(run.runId);
 - HTTP/SSE-first only; no in-process `ControlPlane.app.fetch` public transport.
 - SDK does not import Waggle core/runtime/control-plane.
 - SDK does not compile RunPermissionBoundary, replace Tool Proxy, execute tools, own business writes, or store raw secrets.
-- Node helpers are isolated under `@waggle-ai/sdk/node`; browser-safe root exports do not expose local filesystem helpers.
+- Node helpers are isolated under `@crewbeelab/waggle-sdk/node`; browser-safe root exports do not expose local filesystem helpers.
 
 Run `pnpm check` before publishing.
 

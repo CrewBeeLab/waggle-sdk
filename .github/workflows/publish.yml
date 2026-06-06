@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   publish:
-    if: github.repository == 'CrewBeeLab/waggle-ai-sdk'
+    if: github.repository_owner == 'CrewBeeLab'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +72,7 @@ jobs:
             fi
           fi
 
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/@waggle-ai%2fsdk/${VERSION}")
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://registry.npmjs.org/@crewbeelab%2fwaggle-sdk/${VERSION}")
           ALREADY_PUBLISHED="false"
           if [[ "$STATUS" == "200" ]]; then
             ALREADY_PUBLISHED="true"
@@ -104,9 +104,9 @@ jobs:
           npm init -y >/dev/null
           npm install "../release/$(basename '${{ steps.pack.outputs.tarball }}')" >/dev/null
           node --input-type=module - <<'NODE'
-          import { createWaggleClient, runWaggleDoctor } from '@waggle-ai/sdk';
-          import { createWaggleInteractiveClient } from '@waggle-ai/sdk/interactive';
-          import { createLocalProjectRef } from '@waggle-ai/sdk/node';
+          import { createWaggleClient, runWaggleDoctor } from '@crewbeelab/waggle-sdk';
+          import { createWaggleInteractiveClient } from '@crewbeelab/waggle-sdk/interactive';
+          import { createLocalProjectRef } from '@crewbeelab/waggle-sdk/node';
           if (typeof createWaggleClient !== 'function') throw new Error('root client export missing');
           if (typeof runWaggleDoctor !== 'function') throw new Error('doctor export missing');
           if (typeof createWaggleInteractiveClient !== 'function') throw new Error('interactive export missing');
@@ -132,11 +132,11 @@ jobs:
           mkdir -p .artifacts/registry-smoke
           for attempt in {1..12}; do
             CACHE_DIR=".artifacts/npm-registry-cache-${attempt}"
-            if npm pack "@waggle-ai/sdk@${VERSION}" --pack-destination .artifacts/registry-smoke --prefer-online --cache "$CACHE_DIR"; then
+            if npm pack "@crewbeelab/waggle-sdk@${VERSION}" --pack-destination .artifacts/registry-smoke --prefer-online --cache "$CACHE_DIR"; then
               break
             fi
             if [[ "$attempt" == "12" ]]; then
-              echo "::error::@waggle-ai/sdk@${VERSION} was not visible in the npm registry after retries."
+              echo "::error::@crewbeelab/waggle-sdk@${VERSION} was not visible in the npm registry after retries."
               exit 1
             fi
             sleep 10

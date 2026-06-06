@@ -1,6 +1,6 @@
-# @waggle-ai/sdk Overview
+# waggle-sdk Overview
 
-`@waggle-ai/sdk` is Waggle's public integration contract surface. It is the only official TypeScript SDK and is designed for external products, CLI, Desktop, and Web clients that connect to the Control Plane over HTTP/SSE.
+`@crewbeelab/waggle-sdk` is Waggle's public integration contract surface. It is the only official TypeScript SDK and is designed for external products, CLI, Desktop, and Web clients that connect to the Control Plane over HTTP/SSE.
 
 The repository is a single-package SDK repository. Public source lives directly under `src/`; `packages/` is reserved for a future multi-package split.
 
@@ -11,7 +11,7 @@ The SDK follows the Waggle product positioning baseline: Product Backend owns bu
 External products should create or upsert a Project and then create runs using either `projectId` or inline `project` externalRef upsert. Ordinary public SDK inputs must not contain `workspaceId`, `defaultWorkspaceId`, or `workspaceViewId`.
 
 ```ts
-import { createWaggleClient } from "@waggle-ai/sdk/client";
+import { createWaggleClient } from "@crewbeelab/waggle-sdk/client";
 
 const client = createWaggleClient({ baseUrl: "https://waggle.example", auth: { type: "bearer", token } });
 
