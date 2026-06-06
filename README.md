@@ -69,6 +69,6 @@ Releases follow the same tag-driven CI shape as CrewBee:
 
 1. Ensure `package.json` has the release version.
 2. Push a matching `vX.Y.Z` tag.
-3. GitHub Actions runs checks, packs the SDK, smoke-tests the tarball, and publishes to npm with `--access public --provenance`.
+3. GitHub Actions runs checks, packs the SDK, smoke-tests the tarball, and publishes to npm with `--access public`.
 
 The workflow expects an npm automation token in the repository secret `NODE_AUTH_TOKEN`.
