@@ -41,6 +41,11 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/confirmations/{confirmationId}"));
   assert.ok(routeKeys.has("PATCH /waggle/v1/product-integrations/{productId}"));
   assert.ok(routeKeys.has("GET /waggle/v1/product-integrations/{productId}/tools"));
+  assert.ok(routeKeys.has("POST /waggle/v1/providers/bundles"));
+  assert.ok(routeKeys.has("GET /waggle/v1/providers/bundles/{providerId}"));
+  assert.ok(routeKeys.has("GET /waggle/v1/providers/{providerId}/tools"));
+  assert.ok(routeKeys.has("GET /waggle/v1/providers/{providerId}/contexts"));
+  assert.ok(routeKeys.has("POST /waggle/v1/contexts/validate"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
@@ -149,6 +154,20 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.productIntegrations.patch("sample-product", { displayName: "Patched Product" });
   await client.productIntegrations.verify("sample-product");
   await client.productIntegrations.tools("sample-product");
+  await client.providers.registerBundle({
+    schemaVersion: "waggle.provider-bundle.v0.1",
+    providerId: "sample-provider",
+    version: "0.1.0",
+    displayName: "Sample Provider",
+    auth: { mode: "hmac", credentialScope: "provider_transport_only" },
+    capabilities: { toolProviders: ["sample.*"], contextProviders: ["sample.current"] },
+    endpoints: { toolProviderUrl: "https://sample-provider.test/tools" }
+  });
+  await client.providers.listBundles();
+  await client.providers.getBundle("sample-provider");
+  await client.providers.tools("sample-provider");
+  await client.providers.contexts("sample-provider");
+  await client.providers.validateContext({ key: "sample.current", providerRef: "sample-provider", description: "Sample context", type: "snapshot", outputSchemaRef: "sample.current.schema", freshness: "run_start", redactionPolicyRef: "sample.default", evidencePolicy: "store_ref_hash" });
   await client.agentPackages.listVersions("sample.assistant");
   await client.agentPackages.getVersion("sample.assistant", "1.0.0");
   await client.agentPackages.validateVersion("sample.assistant", "1.0.0");
@@ -191,6 +210,12 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "PATCH /waggle/v1/product-integrations/sample-product",
     "POST /waggle/v1/product-integrations/sample-product/verify",
     "GET /waggle/v1/product-integrations/sample-product/tools",
+    "POST /waggle/v1/providers/bundles",
+    "GET /waggle/v1/providers/bundles",
+    "GET /waggle/v1/providers/bundles/sample-provider",
+    "GET /waggle/v1/providers/sample-provider/tools",
+    "GET /waggle/v1/providers/sample-provider/contexts",
+    "POST /waggle/v1/contexts/validate",
     "GET /waggle/v1/packages/sample.assistant/versions",
     "GET /waggle/v1/packages/sample.assistant/versions/1.0.0",
     "POST /waggle/v1/packages/sample.assistant/versions/1.0.0/validate",

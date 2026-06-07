@@ -11,6 +11,18 @@ test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
   assert.equal(schemaRegistry.projectArtifacts.contract, "ProjectArtifactsResponse");
   assert.equal(schemaRegistry.projectSession.contract, "PublicProjectSessionView");
   assert.equal(schemaRegistry.projectSessions.contract, "ProjectSessionsResponse");
+  assert.equal(schemaRegistry.providerBundle.contract, "ProviderBundle");
+  assert.equal(schemaRegistry.providerBundleRegistryRecord.contract, "ProviderBundleRegistryRecord");
+  assert.equal(schemaRegistry.providerBundles.contract, "ProviderBundlesResponse");
+  assert.equal(schemaRegistry.contextDefinition.contract, "ContextDefinition");
+  assert.equal(schemaRegistry.providerTools.contract, "ProviderToolsResponse");
+  assert.equal(schemaRegistry.providerContexts.contract, "ProviderContextsResponse");
+  assert.equal(schemaRegistry.contextDefinitionsValidationRequest.contract, "ContextDefinitionsValidationRequest");
+  assert.equal(schemaRegistry.contextDefinitionsValidationResponse.contract, "ContextDefinitionsValidationResponse");
+  assert.equal(schemaRegistry.callbackEventEnvelope.contract, "CallbackEventEnvelope");
+  assert.equal(schemaRegistry.confirmationBridgeDefinition.contract, "ConfirmationBridgeDefinition");
+  assert.equal(schemaRegistry.productConfirmationDecision.contract, "ProductConfirmationDecision");
+  assert.equal(schemaRegistry.productCommitResult.contract, "ProductCommitResult");
 });
 
 test("RunEvent parser preserves unknown events without throwing", () => {

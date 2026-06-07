@@ -42,6 +42,13 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/product-integrations/{productId}/tools", resource: "productIntegrations.tools" },
   { method: "POST", path: "/waggle/v1/product-integrations/{productId}/disable", resource: "productIntegrations.disable" },
 
+  { method: "POST", path: "/waggle/v1/providers/bundles", resource: "providers.registerBundle" },
+  { method: "GET", path: "/waggle/v1/providers/bundles", resource: "providers.listBundles" },
+  { method: "GET", path: "/waggle/v1/providers/bundles/{providerId}", resource: "providers.getBundle" },
+  { method: "GET", path: "/waggle/v1/providers/{providerId}/tools", resource: "providers.tools" },
+  { method: "GET", path: "/waggle/v1/providers/{providerId}/contexts", resource: "providers.contexts" },
+  { method: "POST", path: "/waggle/v1/contexts/validate", resource: "providers.validateContext" },
+
   { method: "POST", path: "/waggle/v1/packages", resource: "agentPackages.create" },
   { method: "GET", path: "/waggle/v1/packages", resource: "agentPackages.list" },
   { method: "GET", path: "/waggle/v1/packages/{packageId}", resource: "agentPackages.get" },

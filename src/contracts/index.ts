@@ -35,17 +35,66 @@ export interface RunEvent {
 
 export interface BusinessEffectProposal {
   id: string;
+  proposalId?: string;
+  type?: "business_effect_proposal";
+  domain?: string;
   runId: string;
+  projectId?: string;
   productId: string;
   workspaceId: string;
+  sessionId?: string;
+  agentPackageId?: string;
   kind: "business_effect_proposal";
+  title?: string;
   summary: string;
   actions: readonly JsonObject[];
+  effects?: readonly JsonObject[];
   requiresConfirmation: true;
+  requiresProductConfirmation?: true;
+  confirmationOwner?: "product";
+  productUi?: {
+    cardKind: string;
+    exposeToolNameToUser: false;
+    primaryActionLabel?: string;
+    secondaryActions?: readonly string[];
+  };
   editable: boolean;
   riskLevel: "low" | "medium" | "high" | "critical";
   sourceRefs: readonly JsonObject[];
+  evidenceRefs?: readonly JsonObject[];
+  confidence?: number;
+  status?: "proposed" | "superseded" | "approved" | "rejected" | "committed" | "expired";
   createdAt: string;
+  expiresAt?: string;
+}
+
+export interface ProductConfirmationDecision {
+  confirmationId: string;
+  proposalId: string;
+  projectId: string;
+  runId: string;
+  actorRef: string;
+  decision: "approve" | "reject" | "revise_via_chat" | "expire";
+  productEventId: string;
+  decidedAt: string;
+  approvedEffects?: readonly JsonObject[];
+  rejectedEffects?: readonly string[];
+  revisionMessage?: string;
+  productAuditRef: string;
+  signature: string;
+}
+
+export interface ProductCommitResult {
+  proposalId: string;
+  confirmationId: string;
+  projectId: string;
+  runId: string;
+  productCommitId: string;
+  status: "committed" | "partially_committed" | "failed" | "rolled_back";
+  commitSummary: string;
+  productAuditRef: string;
+  committedAt: string;
+  payloadHash: string;
 }
 
 export type AgentRunStatus =
@@ -170,7 +219,7 @@ export interface CallbackDeliveryResult {
 
 export type RuntimeAdapterId = "pi-core" | "pi-coding-sdk" | "openai-agents" | "opencode" | "openclaw" | "codex" | "claude-code" | "mock" | "custom";
 export type ExecutionEnvironmentType = "product_api" | "project_workspace" | "native_harness" | "sandbox" | "eval";
-export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "system";
+export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "execute" | "external" | "system";
 export type RiskLevel = "low" | "medium" | "high" | "critical" | "system";
 export type ProjectKind = "coding_project" | "managed_project" | "document_project" | "case_project" | "generic_project";
 export type ProjectStatus = "active" | "archived" | "deleted";
@@ -307,6 +356,139 @@ export interface ProductIntegrationManifest {
   sdkCompatibility?: {
     minimumSdkVersion?: string;
     testedSdkVersions?: readonly string[];
+  };
+  providerBundle?: ProviderBundle;
+}
+
+export interface ProviderBundle {
+  schemaVersion: string;
+  providerId: string;
+  version: string;
+  displayName: string;
+  owner?: string;
+  metadata?: JsonObject;
+  auth: {
+    mode: "hmac" | "mTLS" | "service_token" | "none";
+    audience?: string;
+    credentialScope: "provider_transport_only" | "product_backend_only";
+  };
+  capabilities: {
+    toolProviders?: readonly string[];
+    contextProviders?: readonly string[];
+    callbackProviders?: readonly string[];
+    confirmationBridges?: readonly string[];
+  };
+  compatibility?: JsonObject;
+  endpoints?: {
+    toolProviderUrl?: string;
+    contextProviderUrl?: string;
+    callbackUrl?: string;
+  };
+  riskDefaults?: Partial<Record<"read" | "propose" | "write" | "destructive" | "execute" | "external", "allow" | "deny" | "ask" | "product_confirmation_required">>;
+}
+
+export interface ProviderBundleRegistryRecord {
+  kind: "ProviderBundleRegistryRecord";
+  providerId: string;
+  bundle: ProviderBundle;
+  status: "draft" | "registered" | "verified" | "disabled" | "deprecated";
+  registryVersion: number;
+  verification: JsonObject;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProviderBundlesResponse {
+  providerBundles: readonly ProviderBundleRegistryRecord[];
+}
+
+export interface ProviderInstallation {
+  id: string;
+  providerId: string;
+  providerVersion: string;
+  externalSystemId: string;
+  tenantRef?: string;
+  status: "pending" | "active" | "suspended" | "deprecated";
+  authRef: string;
+  endpoints: JsonObject;
+  health: JsonObject;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProviderBinding {
+  id: string;
+  projectId: string;
+  providerInstallationId: string;
+  agentPackageIds?: readonly string[];
+  enabledCapabilities: readonly string[];
+  policyOverrides?: JsonObject;
+  status: "active" | "disabled";
+}
+
+export interface ContextDefinition {
+  key: string;
+  providerRef: string;
+  description: string;
+  type: "snapshot" | "summary" | "refs" | "controlled_search" | "range";
+  inputSchemaRef?: string;
+  outputSchemaRef: string;
+  maxBytes?: number;
+  maxItems?: number;
+  freshness: "run_start" | "on_demand" | "session_start" | "cached";
+  redactionPolicyRef: string;
+  evidencePolicy: "store_snapshot" | "store_ref_hash" | "store_summary_only" | "none";
+  productVisibilityRules?: readonly string[];
+  allowedAgentPackages?: readonly string[];
+}
+
+export interface ProviderToolsResponse {
+  providerId: string;
+  tools: readonly ToolDefinition[];
+}
+
+export interface ProviderContextsResponse {
+  providerId: string;
+  contexts: readonly ContextDefinition[];
+}
+
+export interface ContextDefinitionsValidationRequest {
+  contexts: readonly ContextDefinition[];
+}
+
+export interface ContextDefinitionsValidationResponse {
+  ok: boolean;
+  errors: readonly string[];
+}
+
+export interface CallbackEventEnvelope<TPayload = unknown> {
+  eventId: string;
+  eventType: "run.lifecycle" | "message.delta" | "message.completed" | "tool.call.public_view" | "business_effect.proposed" | "confirmation.required" | "confirmation.resolved" | "artifact.created" | "evidence.ready" | "run.terminal";
+  providerId: string;
+  projectId: string;
+  runId: string;
+  sessionId?: string;
+  sequence: number;
+  idempotencyKey: string;
+  occurredAt: string;
+  payload: TPayload;
+  signature: string;
+  redactionLevel: "none" | "partial" | "full";
+}
+
+export interface ConfirmationBridgeDefinition {
+  providerId: string;
+  owner: "product";
+  mode: "callback_then_decide" | "product_polling";
+  supportedProposalTypes: readonly string[];
+  supportedDecisions: readonly ("approve" | "reject" | "revise_via_chat" | "expire")[];
+  decisionEndpoint?: string;
+  callbackEventTypes: readonly ("business_effect.proposed" | "confirmation.required")[];
+  productUiContract: {
+    cardKinds: readonly string[];
+    exposeToolNameToUser: false;
+    requireBusinessSummary: true;
+    allowStructuredRevision: boolean;
   };
 }
 
@@ -474,10 +656,13 @@ export interface ToolDefinition {
   description: string;
   inputSchema: JsonObject;
   outputSchema: JsonObject;
-  implementationType?: "product_api" | "waggle_builtin" | "external_adapter" | "native_harness";
+  providerRef?: string;
+  implementationType?: "product_provider" | "product_api" | "waggle_builtin" | "external_adapter" | "native_harness";
   requiredScope: string;
   riskLevel: RiskLevel;
   confirmationRequired: boolean;
+  defaultDecision?: "allow" | "deny" | "ask" | "product_confirmation_required";
+  confirmationOwner?: "waggle" | "product" | "none";
   resourceScopes: readonly string[];
   implementationEndpoint: string;
   auditPolicy: string;
@@ -488,6 +673,12 @@ export interface ToolDefinition {
   idempotencyRequired?: boolean;
   toolProxyRequired: true;
   productCredentialPolicy?: "tool_proxy_injected" | "none";
+  outputContract?: "ToolResult" | "BusinessEffectProposal" | "ArtifactRef" | "ContextRef";
+  agentCallable?: boolean;
+  requiresConfirmedProposal?: boolean;
+  requiresProductSignature?: boolean;
+  directMode?: { defaultDecision?: "allow" | "deny" | "ask"; userVisibleLabel?: string };
+  productMode?: { exposeToolNameToUser: false; proposalRequired?: boolean; commitRequiresProductConfirmation?: boolean };
 }
 
 export interface RunPermissionBoundaryView {

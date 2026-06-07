@@ -21,6 +21,13 @@ import type {
   PatchProjectRequest,
   PermissionExplainRequest,
   ProductIntegrationManifest,
+  ProviderBundle,
+  ContextDefinition,
+  ContextDefinitionsValidationResponse,
+  ProviderBundleRegistryRecord,
+  ProviderBundlesResponse,
+  ProviderContextsResponse,
+  ProviderToolsResponse,
   ProjectArtifactsResponse,
   ProjectRunResponse,
   ProjectResponse,
@@ -121,6 +128,14 @@ export interface WaggleClient {
     verify(productId: string): Promise<JsonObject>;
     tools(productId: string): Promise<JsonObject>;
     disable(productId: string): Promise<JsonObject>;
+  };
+  readonly providers: {
+    registerBundle(bundle: ProviderBundle): Promise<ProviderBundleRegistryRecord>;
+    listBundles(): Promise<ProviderBundlesResponse>;
+    getBundle(providerId: string): Promise<ProviderBundleRegistryRecord>;
+    tools(providerId: string): Promise<ProviderToolsResponse>;
+    contexts(providerId: string): Promise<ProviderContextsResponse>;
+    validateContext(context: ContextDefinition | readonly ContextDefinition[]): Promise<ContextDefinitionsValidationResponse>;
   };
   readonly agentPackages: {
     create(packageManifest: JsonObject): Promise<JsonObject>;
@@ -227,6 +242,14 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       verify: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/verify`),
       tools: (productId) => get<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/tools`),
       disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
+    },
+    providers: {
+      registerBundle: (bundle) => post<ProviderBundleRegistryRecord>("/waggle/v1/providers/bundles", bundle),
+      listBundles: () => get<ProviderBundlesResponse>("/waggle/v1/providers/bundles"),
+      getBundle: (providerId) => get<ProviderBundleRegistryRecord>(`/waggle/v1/providers/bundles/${encode(providerId)}`),
+      tools: (providerId) => get<ProviderToolsResponse>(`/waggle/v1/providers/${encode(providerId)}/tools`),
+      contexts: (providerId) => get<ProviderContextsResponse>(`/waggle/v1/providers/${encode(providerId)}/contexts`),
+      validateContext: (context) => post<ContextDefinitionsValidationResponse>("/waggle/v1/contexts/validate", { contexts: Array.isArray(context) ? context : [context] }),
     },
     projects: {
       list: (listOptions) => get<ListProjectsResponse>(`/waggle/v1/projects${projectListQuery(listOptions)}`),

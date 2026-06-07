@@ -1,5 +1,17 @@
 export const schemaRegistry = {
   productIntegration: { contract: "ProductIntegrationManifest", schemaName: "ProductIntegrationManifest" },
+  providerBundle: { contract: "ProviderBundle", schemaName: "ProviderBundle" },
+  providerBundleRegistryRecord: { contract: "ProviderBundleRegistryRecord", schemaName: "ProviderBundleRegistryRecord" },
+  providerBundles: { contract: "ProviderBundlesResponse", schemaName: "ProviderBundlesResponse" },
+  providerInstallation: { contract: "ProviderInstallation", schemaName: "ProviderInstallation" },
+  providerBinding: { contract: "ProviderBinding", schemaName: "ProviderBinding" },
+  contextDefinition: { contract: "ContextDefinition", schemaName: "ContextDefinition" },
+  providerTools: { contract: "ProviderToolsResponse", schemaName: "ProviderToolsResponse" },
+  providerContexts: { contract: "ProviderContextsResponse", schemaName: "ProviderContextsResponse" },
+  contextDefinitionsValidationRequest: { contract: "ContextDefinitionsValidationRequest", schemaName: "ContextDefinitionsValidationRequest" },
+  contextDefinitionsValidationResponse: { contract: "ContextDefinitionsValidationResponse", schemaName: "ContextDefinitionsValidationResponse" },
+  callbackEventEnvelope: { contract: "CallbackEventEnvelope", schemaName: "CallbackEventEnvelope" },
+  confirmationBridgeDefinition: { contract: "ConfirmationBridgeDefinition", schemaName: "ConfirmationBridgeDefinition" },
   project: { contract: "PublicProjectView", schemaName: "Project" },
   projectArtifact: { contract: "ProjectArtifactView", schemaName: "ProjectArtifactView" },
   projectArtifacts: { contract: "ProjectArtifactsResponse", schemaName: "ProjectArtifactsResponse" },
@@ -13,5 +25,7 @@ export const schemaRegistry = {
   runPermissionBoundaryView: { contract: "RunPermissionBoundaryView", schemaName: "RunPermissionBoundary" },
   businessEffectProposal: { contract: "BusinessEffectProposal", schemaName: "BusinessEffectProposal" },
   confirmationResult: { contract: "ConfirmationResult", schemaName: "ConfirmationResult" },
+  productConfirmationDecision: { contract: "ProductConfirmationDecision", schemaName: "ProductConfirmationDecision" },
+  productCommitResult: { contract: "ProductCommitResult", schemaName: "ProductCommitResult" },
   runEvent: { contract: "RunEvent", schemaName: "RunEvent" }
 } as const;
