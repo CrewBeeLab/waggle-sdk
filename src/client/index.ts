@@ -21,8 +21,10 @@ import type {
   PatchProjectRequest,
   PermissionExplainRequest,
   ProductIntegrationManifest,
+  ProjectArtifactsResponse,
   ProjectRunResponse,
   ProjectResponse,
+  ProjectSessionsResponse,
   ProjectAgentPackageBindingResponse,
   PublicProjectView,
   RunConfirmationsResponse,
@@ -104,7 +106,9 @@ export interface WaggleClient {
     doctor(projectId: string): Promise<JsonObject>;
     agentPackages(projectId: string): Promise<JsonObject>;
     bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
+    artifacts(projectId: string): Promise<ProjectArtifactsResponse>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
+    listSessions(projectId: string): Promise<ProjectSessionsResponse>;
     getSession(projectId: string, sessionId: string): Promise<JsonObject>;
     closeSession(projectId: string, sessionId: string, body?: JsonObject): Promise<JsonObject>;
     createRun(projectId: string, request: Omit<CreateProjectRunRequest, "projectId">): Promise<ProjectRunResponse>;
@@ -234,7 +238,9 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       doctor: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
+      artifacts: (projectId) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts`),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
+      listSessions: (projectId) => get<ProjectSessionsResponse>(`/waggle/v1/projects/${encode(projectId)}/sessions`),
       getSession: (projectId, sessionId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}`),
       closeSession: (projectId, sessionId, body) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}/close`, body),
       createRun: (projectId, runRequest) => post<ProjectRunResponse>(`/waggle/v1/projects/${encode(projectId)}/runs`, runRequest),

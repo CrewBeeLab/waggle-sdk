@@ -6,6 +6,8 @@ export interface PackageRef {
   version: string;
 }
 
+export type AgentSessionStatus = "active" | "idle" | "closed" | "archived";
+
 export interface ModelCredentialRef {
   kind: "env" | "secret_store" | "product_integration";
   ref: string;
@@ -197,6 +199,22 @@ export interface PublicProjectView {
   updatedAt: string;
 }
 
+export interface ProjectArtifactView {
+  artifactId: string;
+  projectId: string;
+  runId: string;
+  toolCallId: string;
+  path: string;
+  packageRef?: PackageRef;
+  contentHash?: string;
+  createdAt: string;
+}
+
+export interface ProjectArtifactsResponse {
+  projectId: string;
+  artifacts: readonly ProjectArtifactView[];
+}
+
 export interface ListProjectsResponse {
   projects: readonly PublicProjectView[];
 }
@@ -219,6 +237,25 @@ export interface CreateProjectRequest {
     source?: ProjectSource;
   };
   policy?: JsonObject;
+}
+
+export interface PublicProjectSessionView {
+  sessionId: string;
+  id: string;
+  projectId?: string;
+  actorUserId: string;
+  packageRef: PackageRef;
+  status: AgentSessionStatus;
+  environmentId: string;
+  createdAt: string;
+  updatedAt: string;
+  closedAt?: string;
+  metadata?: JsonObject;
+}
+
+export interface ProjectSessionsResponse {
+  projectId: string;
+  sessions: readonly PublicProjectSessionView[];
 }
 
 export interface PatchProjectRequest {

@@ -31,7 +31,9 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/agent-packages"));
+  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/artifacts"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
+  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/sessions"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
@@ -137,7 +139,9 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.projects.doctor("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
   await client.projects.bindAgentPackage("project_sample_1", { packageId: "sample.assistant", versionRange: "^1.0.0" });
+  await client.projects.artifacts("project_sample_1");
   await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
+  await client.projects.listSessions("project_sample_1");
   await client.projects.getSession("project_sample_1", "session_1");
   await client.projects.closeSession("project_sample_1", "session_1");
   await client.projects.createRun("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by project route" }, idempotencyKey: "idem_project_route" });
@@ -177,7 +181,9 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/projects/project_sample_1/doctor",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
     "POST /waggle/v1/projects/project_sample_1/agent-packages",
+    "GET /waggle/v1/projects/project_sample_1/artifacts",
     "POST /waggle/v1/projects/project_sample_1/sessions",
+    "GET /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions/session_1",
     "POST /waggle/v1/projects/project_sample_1/sessions/session_1/close",
     "POST /waggle/v1/projects/project_sample_1/runs",

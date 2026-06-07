@@ -7,6 +7,10 @@ import { schemaRegistry } from "../../dist/schemas/index.js";
 test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
   assert.equal(schemaRegistry.runEvent.contract, "RunEvent");
   assert.equal(schemaRegistry.runEvent.schemaName, "RunEvent");
+  assert.equal(schemaRegistry.projectArtifact.contract, "ProjectArtifactView");
+  assert.equal(schemaRegistry.projectArtifacts.contract, "ProjectArtifactsResponse");
+  assert.equal(schemaRegistry.projectSession.contract, "PublicProjectSessionView");
+  assert.equal(schemaRegistry.projectSessions.contract, "ProjectSessionsResponse");
 });
 
 test("RunEvent parser preserves unknown events without throwing", () => {
