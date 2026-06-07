@@ -13,7 +13,7 @@ test("SDK doctor aggregates compatibility, health, server, and project diagnosti
     if (path === "/waggle/v1/client/bootstrap") return jsonResponse({ server: { version: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7" }, capabilities: { eventStream: "sse", confirmation: true, projects: true } });
     if (path === "/waggle/v1/client/compatibility") return jsonResponse({ compatibility: { status: "compatible" }, runtime: { toolProxyOnly: true }, streaming: { fallback: "polling" } });
     if (path === "/waggle/v1/health") return jsonResponse({ status: "ok" });
-    if (path === "/waggle/v1/compatibility") return jsonResponse({ waggleVersion: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7", protocolSha: sdkCompatibility.generatedFromProtocolSha, recommendedSdk: "^0.7.0", supportedSdkRanges: ["^0.7.0"], status: "compatible" });
+    if (path === "/waggle/v1/compatibility") return jsonResponse({ waggleVersion: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7", protocolSha: sdkCompatibility.generatedFromProtocolSha, recommendedSdk: "^0.8.0", supportedSdkRanges: ["^0.7.0", "^0.8.0"], status: "compatible" });
     if (path === "/waggle/v1/doctor") return jsonResponse({ status: "ok", checks: [] });
     if (path === "/waggle/v1/projects/project_1/doctor") return jsonResponse({ status: "ok", projectId: "project_1", workspace: { status: "ok" } });
     return jsonResponse({ error: "not_found" }, 404);
@@ -32,7 +32,7 @@ test("SDK doctor aggregates compatibility, health, server, and project diagnosti
 test("SDK doctor reports actionable warnings when optional doctor endpoints are missing", async () => {
   const fetch = async (url) => {
     const path = new URL(String(url)).pathname;
-    if (path === "/waggle/v1/compatibility") return jsonResponse({ waggleVersion: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7", protocolSha: sdkCompatibility.generatedFromProtocolSha, recommendedSdk: "^0.7.0", supportedSdkRanges: ["^0.7.0"], status: "compatible" });
+    if (path === "/waggle/v1/compatibility") return jsonResponse({ waggleVersion: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7", protocolSha: sdkCompatibility.generatedFromProtocolSha, recommendedSdk: "^0.8.0", supportedSdkRanges: ["^0.7.0", "^0.8.0"], status: "compatible" });
     if (path === "/waggle/v1/client/bootstrap" || path === "/waggle/v1/client/compatibility" || path === "/waggle/v1/health") return jsonResponse({ ok: true });
     return jsonResponse({ error: "not_found" }, 404);
   };

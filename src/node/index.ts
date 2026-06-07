@@ -1,8 +1,8 @@
 export interface LocalProjectRef {
   readonly displayName: string;
   readonly rootPath: string;
-  readonly kind: "coding_project";
-  readonly source: { readonly type: "local_fs"; readonly rootPath: string };
+  readonly templateId: "desktop-default";
+  readonly filesystem: { readonly driver: "host_local"; readonly rootRef: string; readonly accessMode: "staged_write" };
 }
 
 export interface LocalServerConfig {
@@ -23,8 +23,8 @@ export function createLocalProjectRef(rootPath: string, displayName = lastPathSe
   return {
     displayName,
     rootPath: normalizedRootPath,
-    kind: "coding_project",
-    source: { type: "local_fs", rootPath: normalizedRootPath }
+    templateId: "desktop-default",
+    filesystem: { driver: "host_local", rootRef: normalizedRootPath, accessMode: "staged_write" }
   };
 }
 

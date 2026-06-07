@@ -38,8 +38,11 @@ test("Project-first run validator blocks internal Workspace identifiers", () => 
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_PROJECT_RUN_INTERNAL_WORKSPACE_ID"));
 });
 
-test("Project validator accepts public source shorthand and rejects internal workspace ids", () => {
-  assert.equal(validateCreateProjectRequest({ displayName: "repo", kind: "coding_project", source: { type: "local_fs", rootPath: "/repo" } }).ok, true);
+test("Project validator accepts typeless filesystem config and rejects Project type/source fields", () => {
+  assert.equal(validateCreateProjectRequest({ displayName: "repo", templateId: "desktop-default", filesystem: { driver: "host_local", rootRef: "/repo" } }).ok, true);
+  const typeReport = validateCreateProjectRequest({ displayName: "repo", kind: "coding_project", source: { type: "local_fs", rootPath: "/repo" } });
+  assert.equal(typeReport.ok, false);
+  assert.ok(typeReport.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_PROJECT_TYPELESS"));
   const report = validateCreateProjectRequest({ displayName: "repo", defaultWorkspaceId: "workspace_internal_1" });
   assert.equal(report.ok, false);
   assert.ok(report.diagnostics.some((diagnostic) => diagnostic.code === "WAGGLE_PROJECT_INTERNAL_WORKSPACE_ID"));
@@ -159,10 +162,9 @@ function validProjectRunRequest() {
 function validProjectRequest() {
   return {
     displayName: "Sample Project",
-    kind: "managed_project",
     externalRef: "sample:project",
     external: { provider: "sample", externalRef: "sample:project" },
-    source: { type: "managed" },
+    templateId: "product-provider-default",
     policy: { memorySharing: "within_project" },
   };
 }

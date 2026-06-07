@@ -31,6 +31,10 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/agent-packages"));
+  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/providers"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/providers"));
+  assert.ok(routeKeys.has("PATCH /waggle/v1/projects/{projectId}/providers/{bindingId}"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/providers/{bindingId}/disable"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/artifacts"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/sessions"));
@@ -43,6 +47,10 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/product-integrations/{productId}/tools"));
   assert.ok(routeKeys.has("POST /waggle/v1/providers/bundles"));
   assert.ok(routeKeys.has("GET /waggle/v1/providers/bundles/{providerId}"));
+  assert.ok(routeKeys.has("POST /waggle/v1/providers/installations"));
+  assert.ok(routeKeys.has("GET /waggle/v1/providers/installations/{installationId}"));
+  assert.ok(routeKeys.has("POST /waggle/v1/providers/installations/{installationId}/verify"));
+  assert.ok(routeKeys.has("POST /waggle/v1/providers/installations/{installationId}/suspend"));
   assert.ok(routeKeys.has("GET /waggle/v1/providers/{providerId}/tools"));
   assert.ok(routeKeys.has("GET /waggle/v1/providers/{providerId}/contexts"));
   assert.ok(routeKeys.has("POST /waggle/v1/contexts/validate"));
@@ -59,8 +67,8 @@ test("SDK compatibility metadata is concrete and client can evaluate server comp
     apiVersion: "waggle.v1",
     protocolVersion: "waggle.v1alpha7",
     protocolSha: sdkCompatibility.generatedFromProtocolSha,
-    recommendedSdk: "^0.7.0",
-    supportedSdkRanges: ["^0.7.0"],
+    recommendedSdk: "^0.8.0",
+    supportedSdkRanges: ["^0.7.0", "^0.8.0"],
     status: "compatible"
   }, 200);
   const compatibleClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: compatibleFetch, maxRetries: 0 });
@@ -77,8 +85,8 @@ test("SDK compatibility metadata is concrete and client can evaluate server comp
     apiVersion: "waggle.v1",
     protocolVersion: "waggle.v1alpha7",
     protocolSha: "0".repeat(64),
-    recommendedSdk: "^0.8.0",
-    supportedSdkRanges: ["^0.8.0"],
+    recommendedSdk: "^0.9.0",
+    supportedSdkRanges: ["^0.9.0"],
     status: "compatible"
   }, 200);
   const incompatibleClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: incompatibleFetch, maxRetries: 0 });
@@ -92,8 +100,8 @@ test("SDK compatibility metadata is concrete and client can evaluate server comp
     apiVersion: "waggle.v2",
     protocolVersion: "waggle.v2alpha1",
     protocolSha: sdkCompatibility.generatedFromProtocolSha,
-    recommendedSdk: "^0.7.0",
-    supportedSdkRanges: ["^0.7.0"],
+    recommendedSdk: "^0.8.0",
+    supportedSdkRanges: ["^0.8.0"],
     status: "compatible"
   }, 200);
   const versionMismatchClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: versionMismatchFetch, maxRetries: 0 });
@@ -106,8 +114,8 @@ test("SDK compatibility metadata is concrete and client can evaluate server comp
     waggleVersion: "0.7.0",
     apiVersion: "waggle.v1",
     protocolVersion: "waggle.v1alpha7",
-    recommendedSdk: "^0.7.0",
-    supportedSdkRanges: ["^0.7.0"],
+    recommendedSdk: "^0.8.0",
+    supportedSdkRanges: ["^0.7.0", "^0.8.0"],
     status: "compatible"
   }, 200);
   const missingShaClient = createWaggleClient({ baseUrl: "https://waggle.test", fetch: missingShaFetch, maxRetries: 0 });
@@ -135,15 +143,18 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.traces.get("run_1");
   await client.audits.get("run_1");
   await client.projects.list();
-  await client.projects.list({ source: { type: "local_fs", rootPath: "/repo" } });
-  await client.projects.create({ displayName: "Sample Project", source: { type: "managed" } });
-  await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, source: { type: "managed" } });
+  await client.projects.create({ displayName: "Sample Project", templateId: "desktop-default", filesystem: { driver: "host_local", rootRef: "/repo", accessMode: "staged_write" } });
+  await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, templateId: "product-provider-default" });
   await client.projects.get("project_sample_1");
   await client.projects.patch("project_sample_1", { displayName: "Patched Project" });
   await client.projects.archive("project_sample_1");
   await client.projects.doctor("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
   await client.projects.bindAgentPackage("project_sample_1", { packageId: "sample.assistant", versionRange: "^1.0.0" });
+  await client.projects.providers.list("project_sample_1");
+  await client.projects.providers.bind("project_sample_1", { providerInstallationId: "pinst_1", agentPackageIds: ["sample.assistant"], enabledCapabilities: ["sample.*"] });
+  await client.projects.providers.patch("project_sample_1", "pb_1", { enabledCapabilities: ["sample.read"] });
+  await client.projects.providers.disable("project_sample_1", "pb_1");
   await client.projects.artifacts("project_sample_1");
   await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
   await client.projects.listSessions("project_sample_1");
@@ -165,6 +176,11 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   });
   await client.providers.listBundles();
   await client.providers.getBundle("sample-provider");
+  await client.providers.installations.create({ providerId: "sample-provider", providerVersion: "0.1.0", externalSystemId: "sample-prod", authRef: "secret://sample", endpoints: { tools: "https://sample-provider.test/tools" } });
+  await client.providers.installations.list();
+  await client.providers.installations.get("pinst_1");
+  await client.providers.installations.verify("pinst_1");
+  await client.providers.installations.suspend("pinst_1");
   await client.providers.tools("sample-provider");
   await client.providers.contexts("sample-provider");
   await client.providers.validateContext({ key: "sample.current", providerRef: "sample-provider", description: "Sample context", type: "snapshot", outputSchemaRef: "sample.current.schema", freshness: "run_start", redactionPolicyRef: "sample.default", evidencePolicy: "store_ref_hash" });
@@ -191,7 +207,6 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/runs/run_1/trace",
     "GET /waggle/v1/runs/run_1/audit",
     "GET /waggle/v1/projects",
-    "GET /waggle/v1/projects",
     "POST /waggle/v1/projects",
     "POST /waggle/v1/projects:upsert",
     "GET /waggle/v1/projects/project_sample_1",
@@ -200,6 +215,10 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/projects/project_sample_1/doctor",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
     "POST /waggle/v1/projects/project_sample_1/agent-packages",
+    "GET /waggle/v1/projects/project_sample_1/providers",
+    "POST /waggle/v1/projects/project_sample_1/providers",
+    "PATCH /waggle/v1/projects/project_sample_1/providers/pb_1",
+    "POST /waggle/v1/projects/project_sample_1/providers/pb_1/disable",
     "GET /waggle/v1/projects/project_sample_1/artifacts",
     "POST /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions",
@@ -213,6 +232,11 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/providers/bundles",
     "GET /waggle/v1/providers/bundles",
     "GET /waggle/v1/providers/bundles/sample-provider",
+    "POST /waggle/v1/providers/installations",
+    "GET /waggle/v1/providers/installations",
+    "GET /waggle/v1/providers/installations/pinst_1",
+    "POST /waggle/v1/providers/installations/pinst_1/verify",
+    "POST /waggle/v1/providers/installations/pinst_1/suspend",
     "GET /waggle/v1/providers/sample-provider/tools",
     "GET /waggle/v1/providers/sample-provider/contexts",
     "POST /waggle/v1/contexts/validate",
@@ -230,7 +254,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/confirmations/proposal_1/decide",
     "POST /waggle/v1/explain/tool-call",
   ]);
-  assert.equal(new URL(calls[8].url).search, "?sourceType=local_fs&rootPath=%2Frepo");
+  assert.equal(new URL(calls[7].url).search, "");
   const directProjectRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/runs").body);
   assert.equal(directProjectRunBody.projectId, "project_sample_1");
   assert.equal("workspaceId" in directProjectRunBody, false);

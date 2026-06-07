@@ -16,14 +16,13 @@ if (doctor.status === "error") {
 
 const project = await waggle.sdk.projects.upsert({
   displayName: "Yong's Honeydo Project",
-  kind: "managed_project",
+  templateId: "product-provider-default",
   external: {
     provider: "honeydo",
     tenantRef: "honeydo-user-yong",
     projectRef: "default",
     externalRef: "honeydo:user:yong:default"
   },
-  source: { type: "managed" },
   policy: {
     memorySharing: "within_project",
     artifactSharing: "within_project",

@@ -17,9 +17,8 @@ const client = createWaggleClient({ baseUrl: "https://waggle.example", auth: { t
 
 const { project } = await client.projects.upsert({
   displayName: "Honeydo default project",
-  kind: "managed_project",
   external: { provider: "honeydo", externalRef: "honeydo:user:yong:default" },
-  source: { type: "managed" }
+  templateId: "product-provider-default"
 });
 
 const run = await client.runs.create({

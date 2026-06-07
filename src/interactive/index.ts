@@ -1,5 +1,5 @@
 import { createWaggleClient, type WaggleClient, type WaggleClientOptions } from "../client/index.js";
-import type { AgentRunStatus, ClientBootstrapResponse, ClientCompatibilityResponse, ConfirmationDecisionRequest, ConfirmationResult, CreateProjectRequest, CreateProjectRunRequest, JsonObject, ListProjectsResponse, PermissionExplainRequest, ProjectRunResponse, ProjectSource, PublicProjectView, RunPermissionBoundaryView, RunPermissionsResponse } from "../contracts/index.js";
+import type { AgentRunStatus, ClientBootstrapResponse, ClientCompatibilityResponse, ConfirmationDecisionRequest, ConfirmationResult, CreateProjectRequest, CreateProjectRunRequest, JsonObject, ListProjectsResponse, PermissionExplainRequest, ProjectRunResponse, PublicProjectView, RunPermissionBoundaryView, RunPermissionsResponse } from "../contracts/index.js";
 import type { ParsedRunEvent, RunUnknownEvent } from "../events/index.js";
 
 export interface WaggleInteractiveClientOptions {
@@ -22,8 +22,9 @@ export type WaggleClientCoreOptions = WaggleInteractiveClientOptions;
 export interface ClientProjectRef {
   readonly projectId?: string;
   readonly displayName?: string;
-  readonly kind?: CreateProjectRequest["kind"];
-  readonly source?: ProjectSource;
+  readonly templateId?: CreateProjectRequest["templateId"];
+  readonly metadata?: CreateProjectRequest["metadata"];
+  readonly filesystem?: CreateProjectRequest["filesystem"];
 }
 
 export interface CreateClientRunInput {
@@ -89,7 +90,7 @@ export type WaggleClientCore = WaggleInteractiveClient;
 export function createWaggleInteractiveClient(options: WaggleInteractiveClientOptions): WaggleInteractiveClient {
   const sdkOptions: WaggleClientOptions = {
     baseUrl: options.apiBaseUrl,
-    userAgent: "@crewbeelab/waggle-sdk/interactive/0.7.1",
+    userAgent: "@crewbeelab/waggle-sdk/interactive/0.8.0",
     ...(options.auth === undefined ? {} : { auth: options.auth }),
     ...(options.fetchForTesting === undefined ? {} : { fetch: options.fetchForTesting })
   };
@@ -106,13 +107,11 @@ export function createWaggleInteractiveClient(options: WaggleInteractiveClientOp
     listProjects: () => sdk.projects.list(),
     async resolveProject(input) {
       if (input.projectId !== undefined) return (await sdk.projects.get(input.projectId)).project;
-      const source = input.source;
-      const existing = source === undefined ? undefined : findExistingProjectBySource((await sdk.projects.list({ source })).projects, source);
-      if (existing !== undefined) return existing;
       const request: CreateProjectRequest = {
-        displayName: input.displayName ?? displayNameFromSource(source) ?? "Waggle Project",
-        ...(input.kind === undefined ? {} : { kind: input.kind }),
-        ...(source === undefined ? {} : { source })
+        displayName: input.displayName ?? displayNameFromFilesystem(input.filesystem) ?? "Waggle Project",
+        ...(input.templateId === undefined ? {} : { templateId: input.templateId }),
+        ...(input.metadata === undefined ? {} : { metadata: input.metadata }),
+        ...(input.filesystem === undefined ? {} : { filesystem: input.filesystem })
       };
       return (await sdk.projects.create(request)).project;
     },
@@ -165,28 +164,12 @@ function isPendingConfirmation(confirmation: JsonObject): boolean {
   return status === undefined;
 }
 
-function findExistingProjectBySource(projects: readonly PublicProjectView[], source: ProjectSource): PublicProjectView | undefined {
-  const key = projectSourceKey(source);
-  return projects.find((project) => projectSourceKey(project.source) === key);
-}
-
-function projectSourceKey(source: ProjectSource | undefined): string | undefined {
-  if (source === undefined) return undefined;
-  if (source.type === "local_fs") return `local_fs:${source.rootPath}`;
-  if (source.type === "object_store") return `object_store:${source.rootUri}`;
-  if (source.type === "product_api") return `product_api:${source.rootUri}`;
-  return "managed";
-}
-
-function displayNameFromSource(source: ProjectSource | undefined): string | undefined {
-  if (source === undefined) return undefined;
-  if (source.type === "local_fs") {
-    const normalized = source.rootPath.replace(/[\\/]+$/, "");
+function displayNameFromFilesystem(filesystem: CreateProjectRequest["filesystem"]): string | undefined {
+  if (filesystem?.driver === "host_local" && filesystem.rootRef !== undefined) {
+    const normalized = filesystem.rootRef.replace(/[\\/]+$/, "");
     const last = normalized.split(/[\\/]+/).filter((part) => part.length > 0).at(-1);
     return last === undefined || last.length === 0 ? undefined : last;
   }
-  if (source.type === "object_store") return source.rootUri;
-  if (source.type === "product_api") return source.rootUri;
   return undefined;
 }
 

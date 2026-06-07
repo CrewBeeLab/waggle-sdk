@@ -14,7 +14,13 @@ test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
   assert.equal(schemaRegistry.providerBundle.contract, "ProviderBundle");
   assert.equal(schemaRegistry.providerBundleRegistryRecord.contract, "ProviderBundleRegistryRecord");
   assert.equal(schemaRegistry.providerBundles.contract, "ProviderBundlesResponse");
+  assert.equal(schemaRegistry.createProviderInstallationRequest.contract, "CreateProviderInstallationRequest");
+  assert.equal(schemaRegistry.providerInstallations.contract, "ProviderInstallationsResponse");
   assert.equal(schemaRegistry.contextDefinition.contract, "ContextDefinition");
+  assert.equal(schemaRegistry.createProviderBindingRequest.contract, "CreateProviderBindingRequest");
+  assert.equal(schemaRegistry.patchProviderBindingRequest.contract, "PatchProviderBindingRequest");
+  assert.equal(schemaRegistry.projectProviderBindings.contract, "ProjectProviderBindingsResponse");
+  assert.equal(schemaRegistry.fileSystemBinding.contract, "FileSystemBinding");
   assert.equal(schemaRegistry.providerTools.contract, "ProviderToolsResponse");
   assert.equal(schemaRegistry.providerContexts.contract, "ProviderContextsResponse");
   assert.equal(schemaRegistry.contextDefinitionsValidationRequest.contract, "ContextDefinitionsValidationRequest");

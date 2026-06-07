@@ -221,8 +221,9 @@ export type RuntimeAdapterId = "pi-core" | "pi-coding-sdk" | "openai-agents" | "
 export type ExecutionEnvironmentType = "product_api" | "project_workspace" | "native_harness" | "sandbox" | "eval";
 export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "destructive" | "execute" | "external" | "system";
 export type RiskLevel = "low" | "medium" | "high" | "critical" | "system";
-export type ProjectKind = "coding_project" | "managed_project" | "document_project" | "case_project" | "generic_project";
 export type ProjectStatus = "active" | "archived" | "deleted";
+export type ProjectTemplateId = "desktop-default" | "product-provider-default" | string;
+export type FileSystemBindingDriver = "host_local" | "sandbox_virtual";
 
 export interface ProjectExternalRef {
   provider: string;
@@ -231,19 +232,41 @@ export interface ProjectExternalRef {
   externalRef: string;
 }
 
-export type ProjectSource =
-  | { type: "local_fs"; rootPath: string }
-  | { type: "object_store"; rootUri: string }
-  | { type: "product_api"; rootUri: string }
-  | { type: "managed" };
+export interface ProjectFileSystemConfig {
+  driver: FileSystemBindingDriver;
+  rootRef?: string;
+  accessMode?: "read_only" | "staged_write" | "read_write";
+}
+
+export interface ProjectMetadata {
+  labels?: readonly string[];
+  createdFromTemplate?: string;
+  productFamily?: string;
+  [key: string]: unknown;
+}
+
+export interface FileSystemBinding {
+  id: string;
+  projectId: string;
+  capabilityProviderId: "waggle.filesystem";
+  driver: FileSystemBindingDriver;
+  rootRef?: string;
+  canonicalRoot?: string;
+  stateRootRef: string;
+  accessMode: "read_only" | "staged_write" | "read_write";
+  secretPolicyRef: string;
+  retentionPolicyRef: string;
+  status: "active" | "disabled";
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface PublicProjectView {
   projectId: string;
   displayName: string;
-  kind: ProjectKind;
   status: ProjectStatus;
   external?: ProjectExternalRef;
-  source?: ProjectSource;
+  metadata?: ProjectMetadata;
   createdAt: string;
   updatedAt: string;
 }
@@ -268,9 +291,7 @@ export interface ListProjectsResponse {
   projects: readonly PublicProjectView[];
 }
 
-export interface ListProjectsRequest {
-  source?: ProjectSource;
-}
+export interface ListProjectsRequest {}
 
 export interface ProjectResponse {
   project: PublicProjectView;
@@ -278,13 +299,11 @@ export interface ProjectResponse {
 
 export interface CreateProjectRequest {
   displayName: string;
-  kind?: ProjectKind;
   externalRef?: string;
   external?: Partial<ProjectExternalRef>;
-  source?: ProjectSource;
-  workspace?: {
-    source?: ProjectSource;
-  };
+  templateId?: ProjectTemplateId;
+  metadata?: ProjectMetadata;
+  filesystem?: ProjectFileSystemConfig;
   policy?: JsonObject;
 }
 
@@ -416,6 +435,20 @@ export interface ProviderInstallation {
   updatedAt: string;
 }
 
+export interface CreateProviderInstallationRequest {
+  id?: string;
+  providerId: string;
+  providerVersion: string;
+  externalSystemId: string;
+  tenantRef?: string;
+  authRef: string;
+  endpoints: Record<string, string>;
+}
+
+export interface ProviderInstallationsResponse {
+  providerInstallations: readonly ProviderInstallation[];
+}
+
 export interface ProviderBinding {
   id: string;
   projectId: string;
@@ -424,6 +457,25 @@ export interface ProviderBinding {
   enabledCapabilities: readonly string[];
   policyOverrides?: JsonObject;
   status: "active" | "disabled";
+}
+
+export interface CreateProviderBindingRequest {
+  providerInstallationId: string;
+  agentPackageIds?: readonly string[];
+  enabledCapabilities: readonly string[];
+  policyOverrides?: JsonObject;
+}
+
+export interface PatchProviderBindingRequest {
+  agentPackageIds?: readonly string[];
+  enabledCapabilities?: readonly string[];
+  policyOverrides?: JsonObject;
+  status?: "active" | "disabled";
+}
+
+export interface ProjectProviderBindingsResponse {
+  projectId: string;
+  providerBindings: readonly ProviderBinding[];
 }
 
 export interface ContextDefinition {

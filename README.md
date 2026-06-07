@@ -22,8 +22,7 @@ const waggle = createWaggleInteractiveClient({
 
 const project = await waggle.resolveProject({
   displayName: "Yong's Honeydo Project",
-  kind: "managed_project",
-  source: { type: "managed" }
+  templateId: "product-provider-default"
 });
 
 const run = await waggle.createRun({

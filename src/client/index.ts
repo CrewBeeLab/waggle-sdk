@@ -9,6 +9,8 @@ import type {
   ClientCompatibilityResponse,
   ConfirmationDecisionRequest,
   ConfirmationResult,
+  CreateProviderBindingRequest,
+  CreateProviderInstallationRequest,
   CreateProjectSessionRequest,
   CreateProjectRequest,
   CreateProjectAgentPackageBindingRequest,
@@ -19,6 +21,7 @@ import type {
   ListProjectsRequest,
   ListProjectsResponse,
   PatchProjectRequest,
+  PatchProviderBindingRequest,
   PermissionExplainRequest,
   ProductIntegrationManifest,
   ProviderBundle,
@@ -27,12 +30,16 @@ import type {
   ProviderBundleRegistryRecord,
   ProviderBundlesResponse,
   ProviderContextsResponse,
+  ProviderBinding,
+  ProviderInstallation,
+  ProviderInstallationsResponse,
   ProviderToolsResponse,
   ProjectArtifactsResponse,
   ProjectRunResponse,
   ProjectResponse,
   ProjectSessionsResponse,
   ProjectAgentPackageBindingResponse,
+  ProjectProviderBindingsResponse,
   PublicProjectView,
   RunConfirmationsResponse,
   RunEvent,
@@ -113,6 +120,12 @@ export interface WaggleClient {
     doctor(projectId: string): Promise<JsonObject>;
     agentPackages(projectId: string): Promise<JsonObject>;
     bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
+    providers: {
+      list(projectId: string): Promise<ProjectProviderBindingsResponse>;
+      bind(projectId: string, request: CreateProviderBindingRequest): Promise<ProviderBinding>;
+      patch(projectId: string, bindingId: string, request: PatchProviderBindingRequest): Promise<ProviderBinding>;
+      disable(projectId: string, bindingId: string): Promise<ProviderBinding>;
+    };
     artifacts(projectId: string): Promise<ProjectArtifactsResponse>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
     listSessions(projectId: string): Promise<ProjectSessionsResponse>;
@@ -130,6 +143,18 @@ export interface WaggleClient {
     disable(productId: string): Promise<JsonObject>;
   };
   readonly providers: {
+    readonly bundles: {
+      create(bundle: ProviderBundle): Promise<ProviderBundleRegistryRecord>;
+      list(): Promise<ProviderBundlesResponse>;
+      get(providerId: string): Promise<ProviderBundleRegistryRecord>;
+    };
+    readonly installations: {
+      create(request: CreateProviderInstallationRequest): Promise<ProviderInstallation>;
+      list(): Promise<ProviderInstallationsResponse>;
+      get(installationId: string): Promise<ProviderInstallation>;
+      verify(installationId: string): Promise<ProviderInstallation>;
+      suspend(installationId: string): Promise<ProviderInstallation>;
+    };
     registerBundle(bundle: ProviderBundle): Promise<ProviderBundleRegistryRecord>;
     listBundles(): Promise<ProviderBundlesResponse>;
     getBundle(providerId: string): Promise<ProviderBundleRegistryRecord>;
@@ -244,6 +269,18 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
     },
     providers: {
+      bundles: {
+        create: (bundle) => post<ProviderBundleRegistryRecord>("/waggle/v1/providers/bundles", bundle),
+        list: () => get<ProviderBundlesResponse>("/waggle/v1/providers/bundles"),
+        get: (providerId) => get<ProviderBundleRegistryRecord>(`/waggle/v1/providers/bundles/${encode(providerId)}`),
+      },
+      installations: {
+        create: (installationRequest) => post<ProviderInstallation>("/waggle/v1/providers/installations", installationRequest),
+        list: () => get<ProviderInstallationsResponse>("/waggle/v1/providers/installations"),
+        get: (installationId) => get<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}`),
+        verify: (installationId) => post<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}/verify`),
+        suspend: (installationId) => post<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}/suspend`),
+      },
       registerBundle: (bundle) => post<ProviderBundleRegistryRecord>("/waggle/v1/providers/bundles", bundle),
       listBundles: () => get<ProviderBundlesResponse>("/waggle/v1/providers/bundles"),
       getBundle: (providerId) => get<ProviderBundleRegistryRecord>(`/waggle/v1/providers/bundles/${encode(providerId)}`),
@@ -261,6 +298,12 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       doctor: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
+      providers: {
+        list: (projectId) => get<ProjectProviderBindingsResponse>(`/waggle/v1/projects/${encode(projectId)}/providers`),
+        bind: (projectId, providerBindingRequest) => post<ProviderBinding>(`/waggle/v1/projects/${encode(projectId)}/providers`, providerBindingRequest),
+        patch: (projectId, bindingId, providerBindingPatch) => patch<ProviderBinding>(`/waggle/v1/projects/${encode(projectId)}/providers/${encode(bindingId)}`, providerBindingPatch),
+        disable: (projectId, bindingId) => post<ProviderBinding>(`/waggle/v1/projects/${encode(projectId)}/providers/${encode(bindingId)}/disable`),
+      },
       artifacts: (projectId) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts`),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
       listSessions: (projectId) => get<ProjectSessionsResponse>(`/waggle/v1/projects/${encode(projectId)}/sessions`),
@@ -372,13 +415,8 @@ function encode(value: string): string {
 }
 
 function projectListQuery(options: ListProjectsRequest | undefined): string {
-  if (options?.source === undefined) return "";
-  const params = new URLSearchParams();
-  params.set("sourceType", options.source.type);
-  if (options.source.type === "local_fs") params.set("rootPath", options.source.rootPath);
-  if (options.source.type === "object_store" || options.source.type === "product_api") params.set("rootUri", options.source.rootUri);
-  const query = params.toString();
-  return query.length === 0 ? "" : `?${query}`;
+  void options;
+  return "";
 }
 
 function evaluateCompatibility(server: WaggleCompatibilityResponse, options: WaggleCompatibilityCheckOptions = {}): WaggleCompatibilityCheckResult {

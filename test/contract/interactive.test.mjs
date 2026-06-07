@@ -41,7 +41,7 @@ test("SDK interactive layer creates local projects and falls back to polling aft
     const path = parsed.pathname;
     calls.push(`${init.method ?? "GET"} ${path}${parsed.search}`);
     if (path === "/waggle/v1/projects" && (init.method ?? "GET") === "GET") return jsonResponse({ projects: [] });
-    if (path === "/waggle/v1/projects" && init.method === "POST") return jsonResponse({ project: { projectId: "prj_1", displayName: "repo", kind: "coding_project", status: "active", source: { type: "local_fs", rootPath: "/repo" }, createdAt: "2026-06-05T00:00:00.000Z", updatedAt: "2026-06-05T00:00:00.000Z" } }, 201);
+    if (path === "/waggle/v1/projects" && init.method === "POST") return jsonResponse({ project: { projectId: "prj_1", displayName: "repo", status: "active", metadata: { createdFromTemplate: "desktop-default" }, createdAt: "2026-06-05T00:00:00.000Z", updatedAt: "2026-06-05T00:00:00.000Z" } }, 201);
     if (path === "/waggle/v1/runs/run_2/events:stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_2\",\"sequence\":1,\"type\":\"run.running\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\nevent: run.heartbeat\ndata: {\"runId\":\"run_2\",\"after\":1}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
     if (path === "/waggle/v1/runs/run_2/events") return jsonResponse({ events: [{ id: "trace_2", runId: "run_2", sessionId: "session_1", sequence: 2, type: "run.succeeded", timestamp: "2026-06-05T00:00:01.000Z", payload: {}, visibility: "product" }] });
     if (path === "/waggle/v1/runs/run_2") return jsonResponse({ id: "run_2", status: "succeeded" });
@@ -49,13 +49,12 @@ test("SDK interactive layer creates local projects and falls back to polling aft
   };
   const client = createWaggleInteractiveClient({ apiBaseUrl: "https://waggle.test", fetchForTesting });
 
-  const project = await client.resolveProject({ source: { type: "local_fs", rootPath: "/repo" }, kind: "coding_project" });
+  const project = await client.resolveProject({ templateId: "desktop-default", filesystem: { driver: "host_local", rootRef: "/repo", accessMode: "staged_write" } });
   assert.equal(project.projectId, "prj_1");
 
   const states = [];
   for await (const state of client.watchRun("run_2")) states.push(state);
 
-  assert.ok(calls.includes("GET /waggle/v1/projects?sourceType=local_fs&rootPath=%2Frepo"));
   assert.ok(calls.includes("POST /waggle/v1/projects"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events:stream"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events"));
