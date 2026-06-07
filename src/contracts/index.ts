@@ -273,6 +273,42 @@ export interface ProductIntegrationManifest {
   };
 }
 
+export interface AgentPackageBinding {
+  readonly id: string;
+  readonly projectId: string;
+  readonly packageId: string;
+  readonly versionRange?: string;
+  readonly enabled: boolean;
+  readonly defaultFor?: readonly string[];
+  readonly policyOverride?: Partial<ProjectPolicyView>;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+export interface CreateProjectAgentPackageBindingRequest {
+  readonly packageId: string;
+  readonly versionRange?: string;
+  readonly enabled?: boolean;
+  readonly defaultFor?: readonly string[];
+  readonly policyOverride?: Partial<ProjectPolicyView>;
+}
+
+export interface ProjectAgentPackageBindingResponse {
+  readonly projectId: string;
+  readonly binding: AgentPackageBinding;
+}
+
+export interface ProjectPolicyView {
+  readonly allowedAgentPackages?: readonly string[];
+  readonly memorySharing?: "within_project" | "per_agent_package" | "disabled";
+  readonly artifactSharing?: "within_project" | "per_agent_package";
+  readonly defaultAccessMode?: "read_only" | "staged_write" | "read_write";
+  readonly confirmation?: JsonObject;
+  readonly capabilities?: JsonObject;
+  readonly maxRunDurationSeconds?: number;
+  readonly retention?: JsonObject;
+}
+
 export interface AgentPackageManifest {
   kind?: "AgentPackage";
   packageId: string;
@@ -525,6 +561,31 @@ export interface AgentPackageVersionSource {
   version: string;
   sourceType: "cap_author_source" | "manifest" | "bundle";
   source: JsonObject;
+}
+
+export interface AgentPackageVersion {
+  readonly id: string;
+  readonly packageId: string;
+  readonly version: string;
+  readonly productId?: string;
+  readonly manifest?: AgentPackageManifest;
+  readonly manifestHash: string;
+  readonly promptHash?: string;
+  readonly toolSchemaHash?: string;
+  readonly policyHash?: string;
+  readonly cardSchemaHash?: string;
+  readonly memoryScopeHash?: string;
+  readonly evalHash?: string;
+  readonly status: "draft" | "validated" | "failed_validation" | "approved" | "released" | "rolled_back" | "deprecated" | string;
+  readonly createdBy: "human" | "system" | "agent" | string;
+  readonly createdAt: string;
+  readonly validatedAt?: string;
+  readonly evaledAt?: string;
+  readonly releasedAt?: string;
+  readonly rolledBackAt?: string;
+  readonly deprecatedAt?: string;
+  readonly evalStatus?: "not_run" | "passed" | "failed" | string;
+  readonly validationErrors?: readonly string[];
 }
 
 export interface ReleaseAgentPackageRequest {

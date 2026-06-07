@@ -8,10 +8,14 @@ export function serviceTokenVerifier(serviceToken: string): ToolProviderRequestV
   };
 }
 
-export function hmacVerifier(secret: string, signatureHeader = "x-waggle-signature"): ToolProviderRequestVerifier {
+export function hmacVerifier(secret: string, signatureHeader?: string): ToolProviderRequestVerifier;
+export function hmacVerifier(options: { readonly secret: string; readonly signatureHeader?: string; readonly clockSkewMs?: number }): ToolProviderRequestVerifier;
+export function hmacVerifier(secretOrOptions: string | { readonly secret: string; readonly signatureHeader?: string; readonly clockSkewMs?: number }, signatureHeader = "x-waggle-signature"): ToolProviderRequestVerifier {
+  const secret = typeof secretOrOptions === "string" ? secretOrOptions : secretOrOptions.secret;
+  const headerName = typeof secretOrOptions === "string" ? signatureHeader : secretOrOptions.signatureHeader ?? signatureHeader;
   return {
     async verify(request: ToolProviderRequest): Promise<boolean> {
-      const signature = request.headers.get(signatureHeader);
+      const signature = request.headers.get(headerName);
       if (!signature || request.body === undefined) return false;
       return verifyHmacSignature(secret, request.body, signature);
     },

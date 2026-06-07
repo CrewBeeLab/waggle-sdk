@@ -13,6 +13,36 @@ test("tool-provider helpers define tools and verify service-token requests", () 
   assert.equal(serviceTokenVerifier("secret").verify({ headers: new Headers({ authorization: "Bearer secret" }) }), true);
 });
 
+test("tool-provider helpers support guide-style provider builder configuration", async () => {
+  const provider = createToolProvider({ productId: "sample-product", verify: serviceTokenVerifier("secret") });
+  provider.tool(defineTool({ name: "sample.resources.search", namespace: "sample.resources", effect: "read", riskLevel: "low" }), (input, context) => {
+    assert.equal(context.projectId, "project_1");
+    assert.equal(context.toolCallId, "tool_call_1");
+    return toolResult.ok({ query: input.query }, { redaction: { tracePolicy: "redacted" } });
+  });
+
+  const result = await provider.handleRequest({
+    headers: new Headers({ authorization: "Bearer secret" }),
+    body: JSON.stringify({
+      kind: "waggle.product_tool_call",
+      productId: "sample-product",
+      projectId: "project_1",
+      runId: "run_1",
+      sessionId: "session_1",
+      workspaceId: "ws_1",
+      actorUserId: "user_1",
+      toolCallId: "tool_call_1",
+      runPermissionBoundaryId: "rpb_1",
+      toolName: "sample.resources.search",
+      input: { query: "hello" }
+    })
+  });
+
+  assert.equal(result.status, "ok");
+  assert.deepEqual(result.output, { query: "hello" });
+  assert.deepEqual(result.redaction, { tracePolicy: "redacted" });
+});
+
 test("tool-provider helpers require idempotency and construct ask/proposal results", () => {
   assert.equal(requireIdempotencyKey({ runId: "run_1", sessionId: "session_1", workspaceId: "ws_1", actorUserId: "user_1", idempotencyKey: "idem_1" }), "idem_1");
   assert.throws(() => requireIdempotencyKey({ runId: "run_1", sessionId: "session_1", workspaceId: "ws_1", actorUserId: "user_1" }), /idempotency/i);
@@ -31,6 +61,7 @@ test("tool-provider helpers require idempotency and construct ask/proposal resul
   assert.equal(proposal.kind, "business_effect_proposal");
   assert.equal(proposal.requiresConfirmation, true);
   assert.deepEqual(toolResult.ask("Needs confirmation", proposal), { status: "ask", reason: "Needs confirmation", businessEffectProposal: proposal });
+  assert.deepEqual(toolResult.ask(proposal, { userVisibleText: "Please review" }), { status: "ask", reason: proposal.summary, businessEffectProposal: proposal, userVisibleText: "Please review" });
   assert.deepEqual(toolResult.deny("Outside RunPermissionBoundary"), { status: "deny", reason: "Outside RunPermissionBoundary" });
 });
 

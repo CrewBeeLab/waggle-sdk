@@ -16,3 +16,10 @@ test("testing kit validates tool-provider contracts", () => {
   const tool = defineTool({ name: "sample.resources.search", handler: () => toolResult.ok([]) });
   assert.doesNotThrow(() => expectToolProviderContract([tool]));
 });
+
+test("testing kit exposes signed and unsigned tool-provider contract checks", async () => {
+  const tool = defineTool({ name: "sample.resources.search", handler: () => toolResult.ok([]) });
+  const contract = expectToolProviderContract([tool]);
+  await contract.toAcceptValidSignedRequest();
+  await contract.toRejectUnsignedRequest();
+});

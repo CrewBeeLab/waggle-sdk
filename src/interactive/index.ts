@@ -64,6 +64,8 @@ export interface WaggleInteractiveClient {
   readonly sdk: WaggleClient;
   bootstrap(): Promise<ClientBootstrapResponse>;
   compatibility(): Promise<ClientCompatibilityResponse>;
+  doctor(): Promise<JsonObject>;
+  projectDoctor(projectId: string): Promise<JsonObject>;
   listProjects(): Promise<ListProjectsResponse>;
   resolveProject(input: ClientProjectRef): Promise<PublicProjectView>;
   listAgentPackages(projectId?: string): Promise<JsonObject>;
@@ -87,7 +89,7 @@ export type WaggleClientCore = WaggleInteractiveClient;
 export function createWaggleInteractiveClient(options: WaggleInteractiveClientOptions): WaggleInteractiveClient {
   const sdkOptions: WaggleClientOptions = {
     baseUrl: options.apiBaseUrl,
-    userAgent: "@crewbeelab/waggle-sdk/interactive/0.7.0",
+    userAgent: "@crewbeelab/waggle-sdk/interactive/0.7.1",
     ...(options.auth === undefined ? {} : { auth: options.auth }),
     ...(options.fetchForTesting === undefined ? {} : { fetch: options.fetchForTesting })
   };
@@ -99,6 +101,8 @@ export function createWaggleInteractiveClient(options: WaggleInteractiveClientOp
     sdk,
     bootstrap: () => sdk.client.bootstrap(),
     compatibility: () => sdk.client.compatibility(),
+    doctor: () => sdk.doctor.get(),
+    projectDoctor: (projectId) => sdk.projects.doctor(projectId),
     listProjects: () => sdk.projects.list(),
     async resolveProject(input) {
       if (input.projectId !== undefined) return (await sdk.projects.get(input.projectId)).project;

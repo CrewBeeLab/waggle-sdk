@@ -30,12 +30,15 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("PATCH /waggle/v1/projects/{projectId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/evidence"));
   assert.ok(routeKeys.has("GET /waggle/v1/confirmations/{confirmationId}"));
+  assert.ok(routeKeys.has("PATCH /waggle/v1/product-integrations/{productId}"));
+  assert.ok(routeKeys.has("GET /waggle/v1/product-integrations/{productId}/tools"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
@@ -133,12 +136,17 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.projects.archive("project_sample_1");
   await client.projects.doctor("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
+  await client.projects.bindAgentPackage("project_sample_1", { packageId: "sample.assistant", versionRange: "^1.0.0" });
   await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
   await client.projects.getSession("project_sample_1", "session_1");
   await client.projects.closeSession("project_sample_1", "session_1");
   await client.projects.createRun("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by project route" }, idempotencyKey: "idem_project_route" });
   await client.productIntegrations.list();
+  await client.productIntegrations.patch("sample-product", { displayName: "Patched Product" });
   await client.productIntegrations.verify("sample-product");
+  await client.productIntegrations.tools("sample-product");
+  await client.agentPackages.listVersions("sample.assistant");
+  await client.agentPackages.getVersion("sample.assistant", "1.0.0");
   await client.agentPackages.validateVersion("sample.assistant", "1.0.0");
   await client.sessions.sessionWorld("session_1");
   await client.runs.create({ projectId: "project_sample_1", agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by direct route" }, idempotencyKey: "idem_direct_project_run" });
@@ -168,12 +176,17 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/projects/project_sample_1/archive",
     "GET /waggle/v1/projects/project_sample_1/doctor",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
+    "POST /waggle/v1/projects/project_sample_1/agent-packages",
     "POST /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions/session_1",
     "POST /waggle/v1/projects/project_sample_1/sessions/session_1/close",
     "POST /waggle/v1/projects/project_sample_1/runs",
     "GET /waggle/v1/product-integrations",
+    "PATCH /waggle/v1/product-integrations/sample-product",
     "POST /waggle/v1/product-integrations/sample-product/verify",
+    "GET /waggle/v1/product-integrations/sample-product/tools",
+    "GET /waggle/v1/packages/sample.assistant/versions",
+    "GET /waggle/v1/packages/sample.assistant/versions/1.0.0",
     "POST /waggle/v1/packages/sample.assistant/versions/1.0.0/validate",
     "GET /waggle/v1/sessions/session_1/session-world",
     "POST /waggle/v1/runs",

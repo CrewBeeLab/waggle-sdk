@@ -10,6 +10,8 @@ test("SDK interactive layer uses HTTP/SSE endpoints and reduces run stream event
     calls.push(`${init.method ?? "GET"} ${path}`);
     if (path === "/waggle/v1/client/bootstrap") return jsonResponse({ server: { version: "0.7.0", apiVersion: "waggle.v1", protocolVersion: "waggle.v1alpha7" }, capabilities: { eventStream: "sse", confirmation: true, projects: true } });
     if (path === "/waggle/v1/client/compatibility") return jsonResponse({ compatibility: { status: "compatible" }, streaming: { preferred: "sse" } });
+    if (path === "/waggle/v1/doctor") return jsonResponse({ status: "ok" });
+    if (path === "/waggle/v1/projects/project_1/doctor") return jsonResponse({ status: "ok", project: { projectId: "project_1" } });
     if (path === "/waggle/v1/runs/run_1/events:stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_1\",\"sequence\":1,\"type\":\"run.succeeded\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
     if (path === "/waggle/v1/runs/run_1") return jsonResponse({ id: "run_1", status: "succeeded" });
     return jsonResponse({ error: "not_found" }, 404);
@@ -18,11 +20,15 @@ test("SDK interactive layer uses HTTP/SSE endpoints and reduces run stream event
 
   assert.equal((await client.bootstrap()).capabilities.eventStream, "sse");
   assert.deepEqual(await client.compatibility(), { compatibility: { status: "compatible" }, streaming: { preferred: "sse" } });
+  assert.equal((await client.doctor()).status, "ok");
+  assert.equal((await client.projectDoctor("project_1")).status, "ok");
   const states = [];
   for await (const state of client.watchRun("run_1")) states.push(state);
 
   assert.ok(calls.includes("GET /waggle/v1/client/bootstrap"));
   assert.ok(calls.includes("GET /waggle/v1/client/compatibility"));
+  assert.ok(calls.includes("GET /waggle/v1/doctor"));
+  assert.ok(calls.includes("GET /waggle/v1/projects/project_1/doctor"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_1/events:stream"));
   assert.equal(states.at(-1)?.completed, true);
   assert.equal(states.at(-1)?.lastSequence, 1);

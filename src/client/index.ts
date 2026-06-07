@@ -1,5 +1,6 @@
 import type {
   AgentPackageVersionSource,
+  AgentPackageVersion,
   AgentRunResponse,
   CallbackDeliveriesResponse,
   CallbackDeliveryResult,
@@ -10,6 +11,7 @@ import type {
   ConfirmationResult,
   CreateProjectSessionRequest,
   CreateProjectRequest,
+  CreateProjectAgentPackageBindingRequest,
   CreateProjectRunRequest,
   CreateSessionRunRequest,
   CreateAgentSessionRequest,
@@ -21,6 +23,7 @@ import type {
   ProductIntegrationManifest,
   ProjectRunResponse,
   ProjectResponse,
+  ProjectAgentPackageBindingResponse,
   PublicProjectView,
   RunConfirmationsResponse,
   RunEvent,
@@ -100,6 +103,7 @@ export interface WaggleClient {
     archive(projectId: string): Promise<ProjectResponse>;
     doctor(projectId: string): Promise<JsonObject>;
     agentPackages(projectId: string): Promise<JsonObject>;
+    bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
     getSession(projectId: string, sessionId: string): Promise<JsonObject>;
     closeSession(projectId: string, sessionId: string, body?: JsonObject): Promise<JsonObject>;
@@ -109,13 +113,17 @@ export interface WaggleClient {
     create(manifest: ProductIntegrationManifest): Promise<JsonObject>;
     get(productId: string): Promise<JsonObject>;
     list(): Promise<JsonObject>;
+    patch(productId: string, request: Partial<ProductIntegrationManifest>): Promise<JsonObject>;
     verify(productId: string): Promise<JsonObject>;
+    tools(productId: string): Promise<JsonObject>;
     disable(productId: string): Promise<JsonObject>;
   };
   readonly agentPackages: {
     create(packageManifest: JsonObject): Promise<JsonObject>;
     get(packageId: string): Promise<JsonObject>;
     list(): Promise<JsonObject>;
+    listVersions(packageId: string): Promise<{ readonly versions: readonly AgentPackageVersion[] }>;
+    getVersion(packageId: string, version: string): Promise<AgentPackageVersion>;
     createVersion(packageId: string, source: AgentPackageVersionSource): Promise<JsonObject>;
     validateVersion(packageId: string, version: string): Promise<JsonObject>;
     runEval(packageId: string, version: string, body?: JsonObject): Promise<JsonObject>;
@@ -211,7 +219,9 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       create: (manifest) => post<JsonObject>("/waggle/v1/product-integrations", manifest),
       get: (productId) => get<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}`),
       list: () => get<JsonObject>("/waggle/v1/product-integrations"),
+      patch: (productId, integrationPatch) => patch<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}`, integrationPatch),
       verify: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/verify`),
+      tools: (productId) => get<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/tools`),
       disable: (productId) => post<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}/disable`),
     },
     projects: {
@@ -223,6 +233,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       archive: (projectId) => post<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}/archive`),
       doctor: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
+      bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
       getSession: (projectId, sessionId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}`),
       closeSession: (projectId, sessionId, body) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}/close`, body),
@@ -232,6 +243,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       create: (packageManifest) => post<JsonObject>("/waggle/v1/packages", packageManifest),
       get: (packageId) => get<JsonObject>(`/waggle/v1/packages/${encode(packageId)}`),
       list: () => get<JsonObject>("/waggle/v1/packages"),
+      listVersions: (packageId) => get<{ readonly versions: readonly AgentPackageVersion[] }>(`/waggle/v1/packages/${encode(packageId)}/versions`),
+      getVersion: (packageId, version) => get<AgentPackageVersion>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}`),
       createVersion: (packageId, source) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions`, source),
       validateVersion: (packageId, version) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/validate`),
       runEval: (packageId, version, body) => post<JsonObject>(`/waggle/v1/packages/${encode(packageId)}/versions/${encode(version)}/eval`, body),
