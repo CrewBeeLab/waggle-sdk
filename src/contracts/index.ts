@@ -380,31 +380,37 @@ export interface ProductIntegrationManifest {
 }
 
 export interface ProviderBundle {
-  schemaVersion: string;
+  schemaVersion: "waggle.provider-bundle.v0.2" | string;
   providerId: string;
   version: string;
   displayName: string;
-  owner?: string;
   metadata?: JsonObject;
-  auth: {
-    mode: "hmac" | "mTLS" | "service_token" | "none";
-    audience?: string;
-    credentialScope: "provider_transport_only" | "product_backend_only";
-  };
+  transport: ProviderTransportDefinition;
   capabilities: {
-    toolProviders?: readonly string[];
-    contextProviders?: readonly string[];
-    callbackProviders?: readonly string[];
-    confirmationBridges?: readonly string[];
+    tools?: readonly ToolDefinition[];
+    contexts?: readonly ContextDefinition[];
+    callbacks?: readonly CallbackEventDefinition[];
+    confirmations?: readonly ConfirmationBridgeDefinition[];
   };
-  compatibility?: JsonObject;
-  endpoints?: {
-    toolProviderUrl?: string;
-    contextProviderUrl?: string;
-    callbackUrl?: string;
-  };
+  compatibility: { waggleProtocol: string; providerSchema: string };
   riskDefaults?: Partial<Record<"read" | "propose" | "write" | "destructive" | "execute" | "external", "allow" | "deny" | "ask" | "product_confirmation_required">>;
 }
+
+export interface ProviderTransportDefinition {
+  protocol: "http";
+  baseUrl?: string;
+  healthPath?: string;
+  capabilitiesResolvePath?: string;
+  toolsInvokePath?: string;
+  contextsFetchPath?: string;
+  callbacksDeliverPath?: string;
+  confirmationsDescribePath?: string;
+  auth: { mode: "hmac" | "mTLS" | "service_token" | "none"; audience?: string; credentialScope: "provider_transport_only" | "product_backend_only" };
+}
+
+export type ProviderTransportConfig = ProviderTransportDefinition;
+
+export interface CallbackEventDefinition { eventType: string; schemaRef: string; delivery?: "outbox_retry" | "fire_and_forget"; description?: string }
 
 export interface ProviderBundleRegistryRecord {
   kind: "ProviderBundleRegistryRecord";
@@ -429,8 +435,9 @@ export interface ProviderInstallation {
   tenantRef?: string;
   status: "pending" | "active" | "suspended" | "deprecated";
   authRef: string;
-  endpoints: JsonObject;
+  transport: ProviderTransportConfig;
   health: JsonObject;
+  contractTestResult?: JsonObject;
   createdAt: string;
   updatedAt: string;
 }
@@ -442,40 +449,90 @@ export interface CreateProviderInstallationRequest {
   externalSystemId: string;
   tenantRef?: string;
   authRef: string;
-  endpoints: Record<string, string>;
+  transport: ProviderTransportConfig;
 }
 
-export interface ProviderInstallationsResponse {
-  providerInstallations: readonly ProviderInstallation[];
-}
+export type ProviderAvailabilityScope = { type: "external_system"; externalSystemId: string } | { type: "tenant"; tenantRef: string } | { type: "project"; projectId: string } | { type: "actor"; actorRef: string };
 
-export interface ProviderBinding {
+export interface ProviderAvailability {
   id: string;
-  projectId: string;
   providerInstallationId: string;
-  agentPackageIds?: readonly string[];
-  enabledCapabilities: readonly string[];
-  policyOverrides?: JsonObject;
+  scope: ProviderAvailabilityScope;
+  allowedProviderFamilies?: readonly string[];
+  allowedCapabilities?: readonly string[];
+  policyHints?: JsonObject;
   status: "active" | "disabled";
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface CreateProviderBindingRequest {
+export interface CreateProviderAvailabilityRequest {
   providerInstallationId: string;
-  agentPackageIds?: readonly string[];
-  enabledCapabilities: readonly string[];
-  policyOverrides?: JsonObject;
-}
-
-export interface PatchProviderBindingRequest {
-  agentPackageIds?: readonly string[];
-  enabledCapabilities?: readonly string[];
-  policyOverrides?: JsonObject;
+  scope: ProviderAvailabilityScope;
+  allowedProviderFamilies?: readonly string[];
+  allowedCapabilities?: readonly string[];
+  policyHints?: JsonObject;
   status?: "active" | "disabled";
 }
 
-export interface ProjectProviderBindingsResponse {
-  projectId: string;
-  providerBindings: readonly ProviderBinding[];
+export interface PatchProviderAvailabilityRequest {
+  allowedProviderFamilies?: readonly string[];
+  allowedCapabilities?: readonly string[];
+  policyHints?: JsonObject;
+  status?: "active" | "disabled";
+}
+
+export interface ProviderAvailabilityResponse { providerAvailability: readonly ProviderAvailability[] }
+
+export interface AgentPackageProviderRequirement {
+  agentPackageId: string;
+  version: string;
+  requiredTools?: readonly string[];
+  optionalTools?: readonly string[];
+  requiredContexts?: readonly string[];
+  optionalContexts?: readonly string[];
+  requiredCallbacks?: readonly string[];
+  optionalCallbacks?: readonly string[];
+  requiredConfirmationBridges?: readonly string[];
+  optionalConfirmationBridges?: readonly string[];
+  businessEffects?: { mode: "none" | "proposal_only" | "product_commit_after_confirmation"; confirmationOwner: "waggle" | "product" };
+}
+
+export interface SessionProviderProfile {
+  id: string; projectId: string; sessionId: string; agentPackageId: string; profileName: string;
+  enabledOptionalTools?: readonly string[]; enabledOptionalContexts?: readonly string[]; enabledOptionalCallbacks?: readonly string[]; selectedConfirmationBridge?: string; policyOverrides?: JsonObject; createdAt: string; updatedAt: string;
+}
+
+export interface CreateSessionProviderProfileRequest { profileName: string; enabledOptionalTools?: readonly string[]; enabledOptionalContexts?: readonly string[]; enabledOptionalCallbacks?: readonly string[]; selectedConfirmationBridge?: string; policyOverrides?: JsonObject }
+export type PatchSessionProviderProfileRequest = Partial<CreateSessionProviderProfileRequest>;
+
+export interface RunProviderRequest { requestedTools?: readonly string[]; requestedContexts?: readonly string[]; requestedCallbacks?: readonly string[]; requestedConfirmationBridge?: string; contextHints?: JsonObject; businessEffectHints?: JsonObject; reason?: string }
+
+export interface ResolvedToolCapability { toolName: string; providerId: string; providerInstallationId: string; inputSchemaHash: string; outputSchemaHash: string; effect: "read" | "propose" | "write" | "destructive" | "execute" | "external"; riskLevel: "low" | "medium" | "high" | "critical"; defaultDecision: "allow" | "deny" | "ask" | "product_confirmation_required"; confirmationOwner: "waggle" | "product" | "none"; idempotencyRequired: boolean; rateLimitPolicyRef?: string; redactionPolicyRef?: string; auditPolicyRef?: string; agentCallable: boolean; requiresConfirmedProposal?: boolean }
+export interface ResolvedContextCapability { contextKey: string; providerId: string; providerInstallationId: string; type: "snapshot" | "summary" | "refs" | "controlled_search" | "range"; inputSchemaHash?: string; outputSchemaHash: string; maxBytes?: number; maxItems?: number; freshness: "run_start" | "on_demand" | "session_start" | "cached"; redactionPolicyRef: string; evidencePolicy: "store_snapshot" | "store_ref_hash" | "store_summary_only" | "none" }
+export interface ResolvedCallbackCapability { eventType: string; providerId: string; providerInstallationId: string; endpointRef: string; delivery: "outbox_retry" | "fire_and_forget"; schemaHash: string; idempotencyRequired: true }
+export interface ResolvedConfirmationCapability { bridgeName: string; providerId: string; providerInstallationId: string; proposalTypes: readonly string[]; supportedDecisions: readonly ("approve" | "reject" | "revise_via_chat" | "expire")[]; schemaHash: string; confirmationOwner: "product" }
+export interface ProviderSurfaceExplain { code: string; level: "info" | "warning" | "error"; message: string; details?: JsonObject }
+export interface RunProviderSurface { id: string; runId: string; projectId: string; sessionId: string; agentPackageId: string; actorRef: string; providerInstallations: readonly { installationId: string; providerId: string; providerVersion: string; healthAtResolution: string }[]; tools: readonly ResolvedToolCapability[]; contexts: readonly ResolvedContextCapability[]; callbacks: readonly ResolvedCallbackCapability[]; confirmations: readonly ResolvedConfirmationCapability[]; policyHash: string; providerSchemaHash: string; resolvedAt: string; expiresAt: string; explain: readonly ProviderSurfaceExplain[] }
+export interface RunProviderSurfaceResponse { runProviderSurface: RunProviderSurface }
+export interface RunProviderSurfaceExplainResponse { runId: string; explain: readonly ProviderSurfaceExplain[] }
+export interface ProviderRequestSignature { mode: "hmac" | "mTLS" | "service_token" | "none"; value?: string; keyId?: string }
+export interface ProviderResponseSignature { mode: "hmac" | "mTLS" | "service_token" | "none"; value?: string; keyId?: string }
+export interface ProviderRequestEnvelope<TPayload = unknown> { requestId: string; providerId: string; providerInstallationId: string; runRef?: { projectId: string; sessionId?: string; runId?: string; agentPackageId?: string; actorRef?: string; runProviderSurfaceId?: string; runPermissionBoundaryId?: string }; idempotencyKey?: string; sentAt: string; protocolVersion: string; schemaHash?: string; payload: TPayload; signature: ProviderRequestSignature }
+export interface ProviderResponseEnvelope<TOutput = unknown> { requestId: string; status: "ok" | "denied" | "degraded" | "error"; output?: TOutput; error?: { code: string; message: string; details?: JsonObject }; auditRef?: string; redactionSummary?: JsonObject; producedAt: string; signature?: ProviderResponseSignature }
+export interface ProviderCapabilityResolvePayload { project: { projectId: string; externalRef?: string; external?: { provider?: string; tenantRef?: string; projectRef?: string } }; session?: { sessionId: string; agentPackageId: string; sessionProviderProfileId?: string }; run: { runId: string; agentPackageId: string; actorRef: string; taskKind?: string; requestedTools?: readonly string[]; requestedContexts?: readonly string[]; requestedCallbacks?: readonly string[]; requestedConfirmationBridge?: string; contextHints?: JsonObject }; packageRequirements: AgentPackageProviderRequirement; boundaryDraft: { confirmationOwner: "waggle" | "product"; directMode: boolean; productMode: boolean } }
+export interface ProviderCapabilityResolveOutput { enabledTools?: readonly string[]; enabledContexts?: readonly string[]; enabledCallbacks?: readonly string[]; enabledConfirmationBridges?: readonly string[]; policyHints?: JsonObject; productVisibility?: { exposeToolNameToUser: false; userVisibleCapabilitySummary?: string }; expiresAt?: string }
+export interface ToolInvokePayload { toolCallId: string; toolName: string; input: unknown; schemaHash: string; boundaryHash: string; productMode: boolean; directMode: boolean }
+export interface ToolInvokeOutput { toolCallId: string; result: unknown; resultSchemaHash: string; userVisibleText?: string; auditRef?: string }
+export interface ContextFetchPayload { contextFetchId: string; contextKey: string; input?: unknown; maxBytes?: number; maxItems?: number; freshness: "run_start" | "on_demand" | "cached" }
+export interface ContextFetchOutput { contextKey: string; value: unknown; snapshotVersion?: string; evidence?: { policy: "store_snapshot" | "store_ref_hash" | "store_summary_only" | "none"; hash?: string; summary?: string; ref?: string } }
+export interface CallbackDeliverPayload { eventId: string; eventType: string; sequence: number; runId: string; payload: unknown; idempotencyKey: string }
+export interface CallbackDeliverOutput { accepted: boolean; productEventRef?: string; duplicate?: boolean }
+export interface ConfirmationDescribePayload { proposalId: string; proposalType: string; proposal: unknown; requestedBridge: string }
+export interface ConfirmationDescribeOutput { cardKind: string; title: string; summary: string; userVisibleEffects: readonly JsonObject[]; supportedDecisions: readonly ("approve" | "reject" | "revise_via_chat" | "expire")[] }
+
+export interface ProviderInstallationsResponse {
+  providerInstallations: readonly ProviderInstallation[];
 }
 
 export interface ContextDefinition {
@@ -606,6 +663,7 @@ export interface AgentPackageManifest {
     completionGate?: readonly string[];
   };
   toolManifest?: { allowedTools: readonly string[] };
+  providerRequirements?: AgentPackageProviderRequirement;
   tools?: readonly JsonObject[];
   permissions?: {
     defaultToolDecision: "allow" | "ask" | "deny";
@@ -748,6 +806,7 @@ export interface RunPermissionBoundaryView {
   askTools: readonly string[];
   deniedTools: readonly string[];
   confirmationRules: readonly JsonObject[];
+  providerRules?: JsonObject;
   sandboxRules: readonly JsonObject[];
   auditRequired: boolean;
   policyHash: string;
@@ -784,6 +843,7 @@ export interface CreateProjectRunRequest {
   input: JsonObject;
   contextRefs?: readonly string[];
   requestedPermissions?: readonly JsonObject[];
+  providerRequest?: RunProviderRequest;
   callback?: {
     onEvent?: string;
     onResult?: string;

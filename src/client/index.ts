@@ -9,7 +9,7 @@ import type {
   ClientCompatibilityResponse,
   ConfirmationDecisionRequest,
   ConfirmationResult,
-  CreateProviderBindingRequest,
+  CreateProviderAvailabilityRequest,
   CreateProviderInstallationRequest,
   CreateProjectSessionRequest,
   CreateProjectRequest,
@@ -21,7 +21,7 @@ import type {
   ListProjectsRequest,
   ListProjectsResponse,
   PatchProjectRequest,
-  PatchProviderBindingRequest,
+  PatchProviderAvailabilityRequest,
   PermissionExplainRequest,
   ProductIntegrationManifest,
   ProviderBundle,
@@ -30,7 +30,8 @@ import type {
   ProviderBundleRegistryRecord,
   ProviderBundlesResponse,
   ProviderContextsResponse,
-  ProviderBinding,
+  ProviderAvailability,
+  ProviderAvailabilityResponse,
   ProviderInstallation,
   ProviderInstallationsResponse,
   ProviderToolsResponse,
@@ -39,12 +40,13 @@ import type {
   ProjectResponse,
   ProjectSessionsResponse,
   ProjectAgentPackageBindingResponse,
-  ProjectProviderBindingsResponse,
   PublicProjectView,
   RunConfirmationsResponse,
   RunEvent,
   RunEventsResponse,
   RunPermissionsResponse,
+  RunProviderSurfaceExplainResponse,
+  RunProviderSurfaceResponse,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
   ToolDefinition
@@ -120,12 +122,6 @@ export interface WaggleClient {
     doctor(projectId: string): Promise<JsonObject>;
     agentPackages(projectId: string): Promise<JsonObject>;
     bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
-    providers: {
-      list(projectId: string): Promise<ProjectProviderBindingsResponse>;
-      bind(projectId: string, request: CreateProviderBindingRequest): Promise<ProviderBinding>;
-      patch(projectId: string, bindingId: string, request: PatchProviderBindingRequest): Promise<ProviderBinding>;
-      disable(projectId: string, bindingId: string): Promise<ProviderBinding>;
-    };
     artifacts(projectId: string): Promise<ProjectArtifactsResponse>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
     listSessions(projectId: string): Promise<ProjectSessionsResponse>;
@@ -154,6 +150,13 @@ export interface WaggleClient {
       get(installationId: string): Promise<ProviderInstallation>;
       verify(installationId: string): Promise<ProviderInstallation>;
       suspend(installationId: string): Promise<ProviderInstallation>;
+      deprecate(installationId: string): Promise<ProviderInstallation>;
+    };
+    readonly availability: {
+      create(request: CreateProviderAvailabilityRequest): Promise<ProviderAvailability>;
+      list(options?: { readonly scopeType?: string; readonly scopeRef?: string }): Promise<ProviderAvailabilityResponse>;
+      patch(availabilityId: string, request: PatchProviderAvailabilityRequest): Promise<ProviderAvailability>;
+      disable(availabilityId: string): Promise<ProviderAvailability>;
     };
     registerBundle(bundle: ProviderBundle): Promise<ProviderBundleRegistryRecord>;
     listBundles(): Promise<ProviderBundlesResponse>;
@@ -209,6 +212,8 @@ export interface WaggleClient {
     permissions(runId: string): Promise<RunPermissionsResponse>;
     explainPermission(runId: string, request: PermissionExplainRequest): Promise<JsonObject>;
     runPermissionBoundary(runId: string): Promise<RunPermissionBoundaryView>;
+    providerSurface(runId: string): Promise<RunProviderSurfaceResponse>;
+    providerSurfaceExplain(runId: string): Promise<RunProviderSurfaceExplainResponse>;
     confirm(runId: string, body: ConfirmationResult): Promise<JsonObject>;
     confirmations(runId: string): Promise<RunConfirmationsResponse>;
     confirmLegacy(runId: string, body: ConfirmationResult): Promise<JsonObject>;
@@ -280,6 +285,13 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
         get: (installationId) => get<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}`),
         verify: (installationId) => post<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}/verify`),
         suspend: (installationId) => post<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}/suspend`),
+        deprecate: (installationId) => post<ProviderInstallation>(`/waggle/v1/providers/installations/${encode(installationId)}/deprecate`),
+      },
+      availability: {
+        create: (availabilityRequest) => post<ProviderAvailability>("/waggle/v1/provider-availability", availabilityRequest),
+        list: (availabilityOptions) => get<ProviderAvailabilityResponse>(`/waggle/v1/provider-availability${providerAvailabilityQuery(availabilityOptions)}`),
+        patch: (availabilityId, availabilityPatch) => patch<ProviderAvailability>(`/waggle/v1/provider-availability/${encode(availabilityId)}`, availabilityPatch),
+        disable: (availabilityId) => post<ProviderAvailability>(`/waggle/v1/provider-availability/${encode(availabilityId)}/disable`),
       },
       registerBundle: (bundle) => post<ProviderBundleRegistryRecord>("/waggle/v1/providers/bundles", bundle),
       listBundles: () => get<ProviderBundlesResponse>("/waggle/v1/providers/bundles"),
@@ -298,12 +310,6 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       doctor: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
-      providers: {
-        list: (projectId) => get<ProjectProviderBindingsResponse>(`/waggle/v1/projects/${encode(projectId)}/providers`),
-        bind: (projectId, providerBindingRequest) => post<ProviderBinding>(`/waggle/v1/projects/${encode(projectId)}/providers`, providerBindingRequest),
-        patch: (projectId, bindingId, providerBindingPatch) => patch<ProviderBinding>(`/waggle/v1/projects/${encode(projectId)}/providers/${encode(bindingId)}`, providerBindingPatch),
-        disable: (projectId, bindingId) => post<ProviderBinding>(`/waggle/v1/projects/${encode(projectId)}/providers/${encode(bindingId)}/disable`),
-      },
       artifacts: (projectId) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts`),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
       listSessions: (projectId) => get<ProjectSessionsResponse>(`/waggle/v1/projects/${encode(projectId)}/sessions`),
@@ -358,6 +364,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       permissions: (runId) => get<RunPermissionsResponse>(`/waggle/v1/runs/${encode(runId)}/permissions`),
       explainPermission: (runId, permissionRequest) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permissions/explain`, permissionRequest),
       runPermissionBoundary: (runId) => get<RunPermissionBoundaryView>(`/waggle/v1/runs/${encode(runId)}/run-permission-boundary`),
+      providerSurface: (runId) => get<RunProviderSurfaceResponse>(`/waggle/v1/runs/${encode(runId)}/provider-surface`),
+      providerSurfaceExplain: (runId) => get<RunProviderSurfaceExplainResponse>(`/waggle/v1/runs/${encode(runId)}/provider-surface/explain`),
       confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirm`, body),
       confirmations: (runId) => get<RunConfirmationsResponse>(`/waggle/v1/runs/${encode(runId)}/confirmations`),
       confirmLegacy: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations`, body),
@@ -417,6 +425,11 @@ function encode(value: string): string {
 function projectListQuery(options: ListProjectsRequest | undefined): string {
   void options;
   return "";
+}
+
+function providerAvailabilityQuery(options: { readonly scopeType?: string; readonly scopeRef?: string } | undefined): string {
+  if (options?.scopeType === undefined || options.scopeRef === undefined) return "";
+  return `?scopeType=${encode(options.scopeType)}&scopeRef=${encode(options.scopeRef)}`;
 }
 
 function evaluateCompatibility(server: WaggleCompatibilityResponse, options: WaggleCompatibilityCheckOptions = {}): WaggleCompatibilityCheckResult {

@@ -50,6 +50,18 @@
       "types": "./dist/tool-provider/index.d.ts",
       "import": "./dist/tool-provider/index.js"
     },
+    "./provider": {
+      "types": "./dist/provider/index.d.ts",
+      "import": "./dist/provider/index.js"
+    },
+    "./provider-http": {
+      "types": "./dist/provider-http/index.d.ts",
+      "import": "./dist/provider-http/index.js"
+    },
+    "./provider-client": {
+      "types": "./dist/provider-client/index.d.ts",
+      "import": "./dist/provider-client/index.js"
+    },
     "./webhooks": {
       "types": "./dist/webhooks/index.d.ts",
       "import": "./dist/webhooks/index.js"

@@ -31,10 +31,6 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/agent-packages"));
-  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/providers"));
-  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/providers"));
-  assert.ok(routeKeys.has("PATCH /waggle/v1/projects/{projectId}/providers/{bindingId}"));
-  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/providers/{bindingId}/disable"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/artifacts"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/sessions"));
@@ -51,10 +47,17 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/providers/installations/{installationId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/providers/installations/{installationId}/verify"));
   assert.ok(routeKeys.has("POST /waggle/v1/providers/installations/{installationId}/suspend"));
+  assert.ok(routeKeys.has("POST /waggle/v1/providers/installations/{installationId}/deprecate"));
+  assert.ok(routeKeys.has("POST /waggle/v1/provider-availability"));
+  assert.ok(routeKeys.has("GET /waggle/v1/provider-availability"));
+  assert.ok(routeKeys.has("PATCH /waggle/v1/provider-availability/{availabilityId}"));
+  assert.ok(routeKeys.has("POST /waggle/v1/provider-availability/{availabilityId}/disable"));
   assert.ok(routeKeys.has("GET /waggle/v1/providers/{providerId}/tools"));
   assert.ok(routeKeys.has("GET /waggle/v1/providers/{providerId}/contexts"));
   assert.ok(routeKeys.has("POST /waggle/v1/contexts/validate"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/provider-surface"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/provider-surface/explain"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
 });
@@ -151,10 +154,6 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.projects.doctor("project_sample_1");
   await client.projects.agentPackages("project_sample_1");
   await client.projects.bindAgentPackage("project_sample_1", { packageId: "sample.assistant", versionRange: "^1.0.0" });
-  await client.projects.providers.list("project_sample_1");
-  await client.projects.providers.bind("project_sample_1", { providerInstallationId: "pinst_1", agentPackageIds: ["sample.assistant"], enabledCapabilities: ["sample.*"] });
-  await client.projects.providers.patch("project_sample_1", "pb_1", { enabledCapabilities: ["sample.read"] });
-  await client.projects.providers.disable("project_sample_1", "pb_1");
   await client.projects.artifacts("project_sample_1");
   await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
   await client.projects.listSessions("project_sample_1");
@@ -166,21 +165,26 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.productIntegrations.verify("sample-product");
   await client.productIntegrations.tools("sample-product");
   await client.providers.registerBundle({
-    schemaVersion: "waggle.provider-bundle.v0.1",
+    schemaVersion: "waggle.provider-bundle.v0.2",
     providerId: "sample-provider",
     version: "0.1.0",
     displayName: "Sample Provider",
-    auth: { mode: "hmac", credentialScope: "provider_transport_only" },
-    capabilities: { toolProviders: ["sample.*"], contextProviders: ["sample.current"] },
-    endpoints: { toolProviderUrl: "https://sample-provider.test/tools" }
+    transport: { protocol: "http", baseUrl: "https://sample-provider.test", auth: { mode: "hmac", credentialScope: "provider_transport_only" } },
+    capabilities: { tools: [{ name: "sample.read" }], contexts: [{ key: "sample.current" }] },
+    compatibility: { waggleProtocol: "0.7.x", providerSchema: "waggle.provider-bundle.v0.2" }
   });
   await client.providers.listBundles();
   await client.providers.getBundle("sample-provider");
-  await client.providers.installations.create({ providerId: "sample-provider", providerVersion: "0.1.0", externalSystemId: "sample-prod", authRef: "secret://sample", endpoints: { tools: "https://sample-provider.test/tools" } });
+  await client.providers.installations.create({ providerId: "sample-provider", providerVersion: "0.1.0", externalSystemId: "sample-prod", authRef: "secret://sample", transport: { protocol: "http", baseUrl: "https://sample-provider.test", auth: { mode: "hmac", credentialScope: "provider_transport_only" } } });
   await client.providers.installations.list();
   await client.providers.installations.get("pinst_1");
   await client.providers.installations.verify("pinst_1");
   await client.providers.installations.suspend("pinst_1");
+  await client.providers.installations.deprecate("pinst_1");
+  await client.providers.availability.create({ providerInstallationId: "pinst_1", scope: { type: "project", projectId: "project_sample_1" }, allowedCapabilities: ["sample.*"] });
+  await client.providers.availability.list({ scopeType: "project", scopeRef: "project_sample_1" });
+  await client.providers.availability.patch("pav_1", { allowedCapabilities: ["sample.read"] });
+  await client.providers.availability.disable("pav_1");
   await client.providers.tools("sample-provider");
   await client.providers.contexts("sample-provider");
   await client.providers.validateContext({ key: "sample.current", providerRef: "sample-provider", description: "Sample context", type: "snapshot", outputSchemaRef: "sample.current.schema", freshness: "run_start", redactionPolicyRef: "sample.default", evidencePolicy: "store_ref_hash" });
@@ -191,6 +195,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.runs.create({ projectId: "project_sample_1", agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by direct route" }, idempotencyKey: "idem_direct_project_run" });
   await client.runs.createForSession({ sessionId: "session_1", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
   await client.runs.runPermissionBoundary("run_1");
+  await client.runs.providerSurface("run_1");
+  await client.runs.providerSurfaceExplain("run_1");
   await client.runs.evidence("run_1");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
@@ -215,10 +221,6 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/projects/project_sample_1/doctor",
     "GET /waggle/v1/projects/project_sample_1/agent-packages",
     "POST /waggle/v1/projects/project_sample_1/agent-packages",
-    "GET /waggle/v1/projects/project_sample_1/providers",
-    "POST /waggle/v1/projects/project_sample_1/providers",
-    "PATCH /waggle/v1/projects/project_sample_1/providers/pb_1",
-    "POST /waggle/v1/projects/project_sample_1/providers/pb_1/disable",
     "GET /waggle/v1/projects/project_sample_1/artifacts",
     "POST /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions",
@@ -237,6 +239,11 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/providers/installations/pinst_1",
     "POST /waggle/v1/providers/installations/pinst_1/verify",
     "POST /waggle/v1/providers/installations/pinst_1/suspend",
+    "POST /waggle/v1/providers/installations/pinst_1/deprecate",
+    "POST /waggle/v1/provider-availability",
+    "GET /waggle/v1/provider-availability",
+    "PATCH /waggle/v1/provider-availability/pav_1",
+    "POST /waggle/v1/provider-availability/pav_1/disable",
     "GET /waggle/v1/providers/sample-provider/tools",
     "GET /waggle/v1/providers/sample-provider/contexts",
     "POST /waggle/v1/contexts/validate",
@@ -247,6 +254,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/runs",
     "POST /waggle/v1/sessions/session_1/runs",
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
+    "GET /waggle/v1/runs/run_1/provider-surface",
+    "GET /waggle/v1/runs/run_1/provider-surface/explain",
     "GET /waggle/v1/runs/run_1/evidence",
     "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",
