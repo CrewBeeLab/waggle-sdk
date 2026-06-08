@@ -9,6 +9,8 @@ import type {
   ClientCompatibilityResponse,
   ConfirmationDecisionRequest,
   ConfirmationResult,
+  CapabilityDefinitionsResponse,
+  CreateProjectCapabilityBindingRequest,
   CreateProviderAvailabilityRequest,
   CreateProviderInstallationRequest,
   CreateProjectSessionRequest,
@@ -21,6 +23,7 @@ import type {
   ListProjectsRequest,
   ListProjectsResponse,
   PatchProjectRequest,
+  PatchProjectCapabilityBindingRequest,
   PatchProviderAvailabilityRequest,
   PermissionExplainRequest,
   ProductIntegrationManifest,
@@ -36,9 +39,17 @@ import type {
   ProviderInstallationsResponse,
   ProviderToolsResponse,
   ProjectArtifactsResponse,
+  ProjectCapabilityBindingResponse,
+  ProjectCapabilityBindingsResponse,
+  ProjectFilesystemResponse,
+  ProjectFilesystemVerificationResponse,
   ProjectRunResponse,
   ProjectResponse,
   ProjectSessionsResponse,
+  ProjectTemplate,
+  ProjectTemplatePreviewRequest,
+  ProjectTemplatePreviewResponse,
+  ProjectTemplatesResponse,
   ProjectAgentPackageBindingResponse,
   PublicProjectView,
   RunConfirmationsResponse,
@@ -110,6 +121,16 @@ export interface WaggleClient {
   readonly health: { get(): Promise<JsonObject> };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
+  readonly templates: {
+    list(): Promise<ProjectTemplatesResponse>;
+    get(templateId: string): Promise<ProjectTemplate>;
+    preview(templateId: string, request?: ProjectTemplatePreviewRequest): Promise<ProjectTemplatePreviewResponse>;
+  };
+  readonly capabilities: {
+    list(): Promise<CapabilityDefinitionsResponse>;
+    get(providerId: string): Promise<JsonObject>;
+    validate(request: CreateProjectCapabilityBindingRequest): Promise<JsonObject>;
+  };
   readonly traces: { get(runId: string): Promise<JsonObject> };
   readonly audits: { get(runId: string): Promise<JsonObject> };
   readonly projects: {
@@ -120,6 +141,13 @@ export interface WaggleClient {
     patch(projectId: string, request: PatchProjectRequest): Promise<ProjectResponse>;
     archive(projectId: string): Promise<ProjectResponse>;
     doctor(projectId: string): Promise<JsonObject>;
+    capabilities(projectId: string): Promise<ProjectCapabilityBindingsResponse>;
+    bindCapability(projectId: string, request: CreateProjectCapabilityBindingRequest): Promise<ProjectCapabilityBindingResponse>;
+    patchCapability(projectId: string, bindingId: string, request: PatchProjectCapabilityBindingRequest): Promise<ProjectCapabilityBindingResponse>;
+    disableCapability(projectId: string, bindingId: string): Promise<ProjectCapabilityBindingResponse>;
+    filesystem(projectId: string): Promise<ProjectFilesystemResponse>;
+    bindFilesystem(projectId: string, request: CreateProjectRequest["filesystem"]): Promise<ProjectFilesystemVerificationResponse>;
+    verifyFilesystem(projectId: string, request?: CreateProjectRequest["filesystem"]): Promise<ProjectFilesystemVerificationResponse>;
     agentPackages(projectId: string): Promise<JsonObject>;
     bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
     artifacts(projectId: string): Promise<ProjectArtifactsResponse>;
@@ -264,6 +292,16 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       openapi: () => get<JsonObject>("/waggle/v1/openapi.json"),
       schema: (name) => get<JsonObject>(`/waggle/v1/schemas/${encode(name)}.json`),
     },
+    templates: {
+      list: () => get<ProjectTemplatesResponse>("/waggle/v1/project-templates"),
+      get: (templateId) => get<ProjectTemplate>(`/waggle/v1/project-templates/${encode(templateId)}`),
+      preview: (templateId, templateRequest) => post<ProjectTemplatePreviewResponse>(`/waggle/v1/project-templates/${encode(templateId)}/preview`, templateRequest ?? {}),
+    },
+    capabilities: {
+      list: () => get<CapabilityDefinitionsResponse>("/waggle/v1/capabilities"),
+      get: (providerId) => get<JsonObject>(`/waggle/v1/capabilities/${encode(providerId)}`),
+      validate: (capabilityRequest) => post<JsonObject>("/waggle/v1/capabilities/validate", capabilityRequest),
+    },
     productIntegrations: {
       create: (manifest) => post<JsonObject>("/waggle/v1/product-integrations", manifest),
       get: (productId) => get<JsonObject>(`/waggle/v1/product-integrations/${encode(productId)}`),
@@ -308,6 +346,13 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       patch: (projectId, projectPatch) => patch<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}`, projectPatch),
       archive: (projectId) => post<ProjectResponse>(`/waggle/v1/projects/${encode(projectId)}/archive`),
       doctor: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/doctor`),
+      capabilities: (projectId) => get<ProjectCapabilityBindingsResponse>(`/waggle/v1/projects/${encode(projectId)}/capabilities`),
+      bindCapability: (projectId, capabilityRequest) => post<ProjectCapabilityBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/capabilities`, capabilityRequest),
+      patchCapability: (projectId, bindingId, capabilityPatch) => patch<ProjectCapabilityBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/capabilities/${encode(bindingId)}`, capabilityPatch),
+      disableCapability: (projectId, bindingId) => post<ProjectCapabilityBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/capabilities/${encode(bindingId)}/disable`),
+      filesystem: (projectId) => get<ProjectFilesystemResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem`),
+      bindFilesystem: (projectId, filesystemRequest) => post<ProjectFilesystemVerificationResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem/bind`, filesystemRequest),
+      verifyFilesystem: (projectId, filesystemRequest) => post<ProjectFilesystemVerificationResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem/verify`, filesystemRequest ?? {}),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
       artifacts: (projectId) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts`),

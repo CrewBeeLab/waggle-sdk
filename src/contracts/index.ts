@@ -261,6 +261,111 @@ export interface FileSystemBinding {
   updatedAt: string;
 }
 
+export type ProjectCapabilityBindingStatus = "active" | "disabled";
+
+export interface ProjectCapabilityBindingInput {
+  providerId: string;
+  providerInstallationId?: string;
+  capabilities: readonly string[];
+  configRef?: string;
+  config?: JsonObject;
+  policyOverrides?: JsonObject;
+}
+
+export interface ProjectCapabilityBinding {
+  id: string;
+  projectId: string;
+  providerId: string;
+  providerInstallationId?: string;
+  capabilities: readonly string[];
+  configRef?: string;
+  config?: JsonObject;
+  policyOverrides?: JsonObject;
+  status: ProjectCapabilityBindingStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateProjectCapabilityBindingRequest extends ProjectCapabilityBindingInput {}
+
+export interface PatchProjectCapabilityBindingRequest {
+  capabilities?: readonly string[];
+  configRef?: string;
+  config?: JsonObject;
+  policyOverrides?: JsonObject;
+  status?: ProjectCapabilityBindingStatus;
+}
+
+export interface ProjectCapabilityBindingsResponse {
+  projectId: string;
+  bindings: readonly ProjectCapabilityBinding[];
+}
+
+export interface ProjectCapabilityBindingResponse {
+  projectId: string;
+  binding: ProjectCapabilityBinding;
+}
+
+export interface CapabilityDefinition {
+  providerId: string;
+  displayName: string;
+  builtIn: boolean;
+  capabilities: readonly string[];
+  defaultPolicy?: JsonObject;
+  description?: string;
+}
+
+export interface CapabilityDefinitionsResponse {
+  capabilities: readonly CapabilityDefinition[];
+}
+
+export interface ProjectTemplate {
+  id: ProjectTemplateId;
+  version: string;
+  displayName: string;
+  description: string;
+  status: "active" | "deprecated";
+  defaultPolicy: JsonObject;
+  defaultFilesystem: ProjectFileSystemConfig;
+  defaultCapabilityBindings: readonly ProjectCapabilityBindingInput[];
+  defaultAgentPackages?: { default?: string; optional?: readonly string[] };
+  providerSetupHints?: readonly JsonObject[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectTemplatesResponse {
+  templates: readonly ProjectTemplate[];
+}
+
+export interface ProjectTemplatePreviewRequest {
+  displayName?: string;
+  metadata?: ProjectMetadata;
+  filesystem?: ProjectFileSystemConfig;
+  policy?: JsonObject;
+  capabilityBindings?: readonly ProjectCapabilityBindingInput[];
+}
+
+export interface ProjectTemplatePreviewResponse {
+  template: ProjectTemplate;
+  project: CreateProjectRequest;
+  policy: JsonObject;
+  filesystem: ProjectFileSystemConfig;
+  capabilityBindings: readonly ProjectCapabilityBindingInput[];
+  metadata: ProjectMetadata;
+}
+
+export interface ProjectFilesystemResponse {
+  projectId: string;
+  filesystem: FileSystemBinding;
+}
+
+export interface ProjectFilesystemVerificationResponse {
+  projectId: string;
+  filesystem?: FileSystemBinding;
+  verification: JsonObject;
+}
+
 export interface PublicProjectView {
   projectId: string;
   displayName: string;
@@ -304,6 +409,7 @@ export interface CreateProjectRequest {
   templateId?: ProjectTemplateId;
   metadata?: ProjectMetadata;
   filesystem?: ProjectFileSystemConfig;
+  capabilityBindings?: readonly ProjectCapabilityBindingInput[];
   policy?: JsonObject;
 }
 
