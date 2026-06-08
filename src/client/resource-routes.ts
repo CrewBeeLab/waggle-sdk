@@ -97,6 +97,8 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/sessions/{sessionId}/environment", resource: "sessions.environment" },
   { method: "GET", path: "/waggle/v1/sessions/{sessionId}/runs", resource: "sessions.runs" },
   { method: "GET", path: "/waggle/v1/sessions/{sessionId}/session-world", resource: "sessions.sessionWorld" },
+  { method: "POST", path: "/waggle/v1/sessions/{sessionId}/provider-profile", resource: "sessions.createProviderProfile" },
+  { method: "GET", path: "/waggle/v1/sessions/{sessionId}/provider-profile", resource: "sessions.getProviderProfile" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/compact", resource: "sessions.compact" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/close", resource: "sessions.close" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/runs", resource: "runs.createForSession" },

@@ -17,6 +17,7 @@ import type {
   CreateProjectRequest,
   CreateProjectAgentPackageBindingRequest,
   CreateProjectRunRequest,
+  CreateSessionProviderProfileRequest,
   CreateSessionRunRequest,
   CreateAgentSessionRequest,
   JsonObject,
@@ -58,6 +59,7 @@ import type {
   RunPermissionsResponse,
   RunProviderSurfaceExplainResponse,
   RunProviderSurfaceResponse,
+  SessionProviderProfile,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
   ToolDefinition
@@ -221,6 +223,8 @@ export interface WaggleClient {
     environment(sessionId: string): Promise<JsonObject>;
     runs(sessionId: string): Promise<JsonObject>;
     sessionWorld(sessionId: string): Promise<JsonObject>;
+    createProviderProfile(sessionId: string, request: CreateSessionProviderProfileRequest): Promise<SessionProviderProfile>;
+    getProviderProfile(sessionId: string): Promise<SessionProviderProfile>;
     compact(sessionId: string, body?: JsonObject): Promise<JsonObject>;
     close(sessionId: string, body?: JsonObject): Promise<JsonObject>;
   };
@@ -390,6 +394,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       environment: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/environment`),
       runs: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/runs`),
       sessionWorld: (sessionId) => get<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/session-world`),
+      createProviderProfile: (sessionId, profileRequest) => post<SessionProviderProfile>(`/waggle/v1/sessions/${encode(sessionId)}/provider-profile`, profileRequest),
+      getProviderProfile: (sessionId) => get<SessionProviderProfile>(`/waggle/v1/sessions/${encode(sessionId)}/provider-profile`),
       compact: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/compact`, body),
       close: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/close`, body),
     },

@@ -13,7 +13,7 @@ export function createHttpProviderRouter(provider: ProviderServer, options: Crea
       if (request.method === "GET" && path.endsWith("/health")) return json(200, { status: "ok", providerId: provider.bundle.providerId, version: provider.bundle.version, protocolVersion: "waggle.provider.v0.2", capabilitiesHash: hash(JSON.stringify(provider.bundle.capabilities)), time: new Date().toISOString() });
       if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
       const body = await request.text();
-      if (!await verifyProviderRequest({ headers: toHeaders(request.headers), body }, options.auth)) return json(401, { error: "provider_request_unauthorized" });
+      if (!await verifyProviderRequest({ headers: toHeaders(request.headers), body, method: request.method, path }, options.auth)) return json(401, { error: "provider_request_unauthorized" });
       const envelope = parseEnvelope(body);
       if (envelope === undefined) return json(400, { error: "invalid_provider_envelope" });
       try {
@@ -31,10 +31,12 @@ export function createHttpProviderRouter(provider: ProviderServer, options: Crea
   };
 }
 
-export async function verifyProviderRequest(request: { readonly headers: Headers; readonly body: string }, auth: CreateHttpProviderRouterOptions["auth"] = { mode: "none" }): Promise<boolean> {
+export async function verifyProviderRequest(request: { readonly headers: Headers; readonly body: string; readonly method?: string; readonly path?: string }, auth: CreateHttpProviderRouterOptions["auth"] = { mode: "none" }): Promise<boolean> {
   if (auth.mode === "none") return true;
   if (auth.mode === "service_token") return request.headers.get("authorization") === `Bearer ${auth.token}`;
+  const timestamp = request.headers.get("x-waggle-timestamp");
   const signature = request.headers.get("x-waggle-signature") ?? "";
+  if (timestamp !== null && request.method !== undefined && request.path !== undefined) return signature === await signBody(auth.secret, `${timestamp}.${request.method.toUpperCase()}.${request.path}.${request.body}`);
   return signature === await signBody(auth.secret, request.body);
 }
 

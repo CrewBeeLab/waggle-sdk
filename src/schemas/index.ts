@@ -12,8 +12,10 @@ export const schemaRegistry = {
   providerAvailabilityResponse: { contract: "ProviderAvailabilityResponse", schemaName: "ProviderAvailabilityResponse" },
   agentPackageProviderRequirement: { contract: "AgentPackageProviderRequirement", schemaName: "AgentPackageProviderRequirement" },
   sessionProviderProfile: { contract: "SessionProviderProfile", schemaName: "SessionProviderProfile" },
+  createSessionProviderProfileRequest: { contract: "CreateSessionProviderProfileRequest", schemaName: "CreateSessionProviderProfileRequest" },
   runProviderRequest: { contract: "RunProviderRequest", schemaName: "RunProviderRequest" },
   runProviderSurface: { contract: "RunProviderSurface", schemaName: "RunProviderSurface" },
+  runProviderSurfaceResponse: { contract: "RunProviderSurfaceResponse", schemaName: "RunProviderSurfaceResponse" },
   runProviderSurfaceExplainResponse: { contract: "RunProviderSurfaceExplainResponse", schemaName: "RunProviderSurfaceExplainResponse" },
   providerRequestEnvelope: { contract: "ProviderRequestEnvelope", schemaName: "ProviderRequestEnvelope" },
   providerResponseEnvelope: { contract: "ProviderResponseEnvelope", schemaName: "ProviderResponseEnvelope" },
@@ -52,6 +54,7 @@ export const schemaRegistry = {
   runPermissionBoundaryView: { contract: "RunPermissionBoundaryView", schemaName: "RunPermissionBoundary" },
   businessEffectProposal: { contract: "BusinessEffectProposal", schemaName: "BusinessEffectProposal" },
   confirmationResult: { contract: "ConfirmationResult", schemaName: "ConfirmationResult" },
+  confirmationDecisionRequest: { contract: "ConfirmationDecisionRequest", schemaName: "ConfirmationDecisionRequest" },
   productConfirmationDecision: { contract: "ProductConfirmationDecision", schemaName: "ProductConfirmationDecision" },
   productCommitResult: { contract: "ProductCommitResult", schemaName: "ProductCommitResult" },
   runEvent: { contract: "RunEvent", schemaName: "RunEvent" }
