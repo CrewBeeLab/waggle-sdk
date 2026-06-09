@@ -90,7 +90,7 @@ export type WaggleClientCore = WaggleInteractiveClient;
 export function createWaggleInteractiveClient(options: WaggleInteractiveClientOptions): WaggleInteractiveClient {
   const sdkOptions: WaggleClientOptions = {
     baseUrl: options.apiBaseUrl,
-    userAgent: "@crewbeelab/waggle-sdk/interactive/0.8.0",
+    userAgent: "@crewbeelab/waggle-sdk/interactive/0.8.1",
     ...(options.auth === undefined ? {} : { auth: options.auth }),
     ...(options.fetchForTesting === undefined ? {} : { fetch: options.fetchForTesting })
   };
