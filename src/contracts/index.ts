@@ -22,6 +22,145 @@ export interface ModelSelection {
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 }
 
+export type ModelProviderKind = "openai-responses" | "openai-chat-completions" | "anthropic-messages" | "openai-compatible" | "ollama" | "custom";
+
+export interface ModelDefinition {
+  name?: string;
+  supportsToolCalling?: boolean;
+  supportsReasoning?: boolean;
+  supportsVision?: boolean;
+  supportsJsonSchema?: boolean;
+}
+
+export type ModelCredentialSource = "os_keychain" | "secret_store" | "env" | "run_ephemeral" | "none";
+
+export interface ModelProviderConfig {
+  id: string;
+  displayName: string;
+  kind: ModelProviderKind;
+  baseURL?: string;
+  models: Readonly<Record<string, ModelDefinition>>;
+  options?: {
+    defaultHeaders?: Readonly<Record<string, string>>;
+    timeoutMs?: number;
+    streamIdleTimeoutMs?: number;
+    requestMaxRetries?: number;
+    supportsToolCalling?: boolean;
+    supportsReasoning?: boolean;
+    supportsVision?: boolean;
+    supportsJsonSchema?: boolean;
+  };
+  credentialPolicy: {
+    acceptedSources: readonly ModelCredentialSource[];
+    defaultEnvKey?: string;
+    allowInlineInConfig: false;
+  };
+}
+
+export type ModelProfileScope =
+  | { type: "user"; userId: string }
+  | { type: "project"; projectId: string }
+  | { type: "agent_package"; packageId: string; version: string }
+  | { type: "session"; sessionId: string };
+
+export interface ModelSettings {
+  temperature?: number;
+  maxOutputTokens?: number;
+  reasoningEffort?: "none" | "low" | "medium" | "high";
+  verbosity?: "low" | "medium" | "high";
+}
+
+export interface ModelProfile {
+  id: string;
+  scope: ModelProfileScope;
+  primary: { providerId: string; modelId: string };
+  small?: { providerId: string; modelId: string };
+  fallback?: readonly { providerId: string; modelId: string; reason?: "rate_limit" | "unavailable" | "cost" | "policy" }[];
+  settings?: ModelSettings;
+  credentialRef?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ModelCredentialRecord {
+  id: string;
+  providerId: string;
+  scope:
+    | { type: "user"; userId: string }
+    | { type: "project"; projectId: string }
+    | { type: "tenant"; tenantRef: string }
+    | { type: "run"; runId: string };
+  source: ModelCredentialSource;
+  secretRef: string;
+  displayName?: string;
+  fingerprint: string;
+  expiresAt?: string;
+  createdAt: string;
+  lastUsedAt?: string;
+  revokedAt?: string;
+}
+
+export interface RunModelRequest {
+  providerId?: string;
+  modelId?: string;
+  smallModelId?: string;
+  baseUrl?: string;
+  settings?: ModelSettings;
+  credential?:
+    | { type: "secret_ref"; secretRef: string }
+    | { type: "env_ref"; envKey: string }
+    | { type: "inline_api_key"; apiKey: string; persist: false; ttlSeconds?: number };
+  reason?: string;
+}
+
+export interface RunModelSurface {
+  id: string;
+  runId: string;
+  projectId?: string;
+  sessionId: string;
+  agentPackageId: string;
+  actorRef: string;
+  providerId: string;
+  modelId: string;
+  smallModelId?: string;
+  baseURLHash?: string;
+  credentialRef?: string;
+  credentialSource: ModelCredentialSource;
+  credentialFingerprint?: string;
+  settings: ModelSettings;
+  resolvedFrom: readonly ("agent_package_default" | "project_config" | "user_config" | "session_profile" | "run_model_request" | "server_default")[];
+  policyHash: string;
+  modelSchemaHash?: string;
+  resolvedAt: string;
+  expiresAt?: string;
+  explain: readonly { decision: "selected" | "denied" | "fallback"; source: string; message: string }[];
+}
+
+export interface ModelPermissionRules {
+  runModelSurfaceId: string;
+  allowedProviderIds: readonly string[];
+  allowedModelIds: readonly string[];
+  credentialSource: ModelCredentialSource;
+  rawCredentialVisibleToRuntime: false;
+}
+
+export interface ResolvedRuntimeModelSelection extends ModelSelection {
+  gateway: "waggle_model_gateway";
+  source: "waggle_default" | "run_request" | "run_model_surface" | "agent_package_default";
+  runModelSurfaceId?: string;
+  smallModel?: string;
+  rawProviderKeysAvailableToRunner: false;
+}
+
+export interface RunModelSurfaceResponse {
+  runModelSurface: RunModelSurface;
+}
+
+export interface RunModelSurfaceExplainResponse {
+  runId: string;
+  explain: readonly JsonObject[];
+}
+
 export interface RunEvent {
   id: string;
   runId: string;
@@ -950,6 +1089,7 @@ export interface CreateProjectRunRequest {
   contextRefs?: readonly string[];
   requestedPermissions?: readonly JsonObject[];
   providerRequest?: RunProviderRequest;
+  modelRequest?: RunModelRequest;
   callback?: {
     onEvent?: string;
     onResult?: string;
@@ -987,6 +1127,7 @@ export interface CreateSessionRunRequest {
   input: JsonObject;
   contextPatch?: JsonObject;
   model?: ModelSelection;
+  modelRequest?: RunModelRequest;
   runOptions?: {
     stream?: boolean;
     idempotencyKey?: string;

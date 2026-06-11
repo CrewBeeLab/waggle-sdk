@@ -58,6 +58,8 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/provider-surface"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/provider-surface/explain"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/run-model-surface"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/run-model-surface/explain"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs/{runId}/confirm"));
   assert.ok(routeKeys.has("POST /waggle/v1/explain/tool-call"));
 });
@@ -197,6 +199,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.runs.runPermissionBoundary("run_1");
   await client.runs.providerSurface("run_1");
   await client.runs.providerSurfaceExplain("run_1");
+  await client.runs.runModelSurface("run_1");
+  await client.runs.runModelSurfaceExplain("run_1");
   await client.runs.evidence("run_1");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
@@ -256,6 +260,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/runs/run_1/run-permission-boundary",
     "GET /waggle/v1/runs/run_1/provider-surface",
     "GET /waggle/v1/runs/run_1/provider-surface/explain",
+    "GET /waggle/v1/runs/run_1/run-model-surface",
+    "GET /waggle/v1/runs/run_1/run-model-surface/explain",
     "GET /waggle/v1/runs/run_1/evidence",
     "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",

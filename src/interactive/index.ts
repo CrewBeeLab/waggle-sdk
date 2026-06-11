@@ -32,6 +32,7 @@ export interface CreateClientRunInput {
   readonly agentPackageId: string;
   readonly actorRef: string;
   readonly input: JsonObject;
+  readonly modelRequest?: CreateProjectRunRequest["modelRequest"];
   readonly idempotencyKey?: string;
 }
 
@@ -153,6 +154,7 @@ function createProjectRunRequest(input: CreateClientRunInput): CreateProjectRunR
     agentPackageId: input.agentPackageId,
     actorRef: input.actorRef,
     input: input.input,
+    ...(input.modelRequest === undefined ? {} : { modelRequest: input.modelRequest }),
     ...(input.idempotencyKey === undefined ? {} : { idempotencyKey: input.idempotencyKey })
   };
 }

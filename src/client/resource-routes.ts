@@ -120,6 +120,8 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/runs/{runId}/run-permission-boundary", resource: "runs.runPermissionBoundary" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/provider-surface", resource: "runs.providerSurface" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/provider-surface/explain", resource: "runs.providerSurfaceExplain" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/run-model-surface", resource: "runs.runModelSurface" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/run-model-surface/explain", resource: "runs.runModelSurfaceExplain" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/confirm", resource: "runs.confirm" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/confirmations", resource: "runs.confirmations" },
   { method: "POST", path: "/waggle/v1/runs/{runId}/confirmations", resource: "runs.confirmLegacy" },

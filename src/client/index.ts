@@ -59,6 +59,8 @@ import type {
   RunPermissionsResponse,
   RunProviderSurfaceExplainResponse,
   RunProviderSurfaceResponse,
+  RunModelSurfaceExplainResponse,
+  RunModelSurfaceResponse,
   SessionProviderProfile,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
@@ -246,6 +248,8 @@ export interface WaggleClient {
     runPermissionBoundary(runId: string): Promise<RunPermissionBoundaryView>;
     providerSurface(runId: string): Promise<RunProviderSurfaceResponse>;
     providerSurfaceExplain(runId: string): Promise<RunProviderSurfaceExplainResponse>;
+    runModelSurface(runId: string): Promise<RunModelSurfaceResponse>;
+    runModelSurfaceExplain(runId: string): Promise<RunModelSurfaceExplainResponse>;
     confirm(runId: string, body: ConfirmationResult): Promise<JsonObject>;
     confirmations(runId: string): Promise<RunConfirmationsResponse>;
     confirmLegacy(runId: string, body: ConfirmationResult): Promise<JsonObject>;
@@ -417,6 +421,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       runPermissionBoundary: (runId) => get<RunPermissionBoundaryView>(`/waggle/v1/runs/${encode(runId)}/run-permission-boundary`),
       providerSurface: (runId) => get<RunProviderSurfaceResponse>(`/waggle/v1/runs/${encode(runId)}/provider-surface`),
       providerSurfaceExplain: (runId) => get<RunProviderSurfaceExplainResponse>(`/waggle/v1/runs/${encode(runId)}/provider-surface/explain`),
+      runModelSurface: (runId) => get<RunModelSurfaceResponse>(`/waggle/v1/runs/${encode(runId)}/run-model-surface`),
+      runModelSurfaceExplain: (runId) => get<RunModelSurfaceExplainResponse>(`/waggle/v1/runs/${encode(runId)}/run-model-surface/explain`),
       confirm: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirm`, body),
       confirmations: (runId) => get<RunConfirmationsResponse>(`/waggle/v1/runs/${encode(runId)}/confirmations`),
       confirmLegacy: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/confirmations`, body),
