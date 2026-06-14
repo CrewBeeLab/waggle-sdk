@@ -172,6 +172,66 @@ export interface RunEvent {
   visibility: "product" | "dev_console" | "internal";
 }
 
+export type RunEventType =
+  | "run.created"
+  | "run.session_resolved"
+  | "run.package_loaded"
+  | "run.permission_boundary_compiled"
+  | "run.context_packed"
+  | "run.worker_scheduled"
+  | "run.started"
+  | "message.delta"
+  | "message.completed"
+  | "tool.call.started"
+  | "tool.call.completed"
+  | "tool.call.failed"
+  | "tool.call.denied"
+  | "permission.decision.recorded"
+  | "confirmation.requested"
+  | "confirmation.recorded"
+  | "artifact.created"
+  | "business_effect.proposed"
+  | "run.succeeded"
+  | "run.failed"
+  | "run.cancelled"
+  | "run.expired"
+  | "run.completed"
+  | (string & {});
+
+export interface MessageRunEventPayload extends JsonObject {
+  role?: "assistant" | "user" | "system" | "tool" | string;
+  content?: string;
+  delta?: string;
+}
+
+export interface ToolCallRunEventPayload extends JsonObject {
+  toolCallId?: string;
+  toolName?: string;
+  input?: JsonObject;
+  output?: JsonObject;
+  reason?: string;
+}
+
+export interface PermissionDecisionRunEventPayload extends JsonObject {
+  toolCallId?: string;
+  toolName?: string;
+  decision?: "allow" | "ask" | "deny" | string;
+  reason?: string;
+}
+
+export interface ConfirmationRequestedRunEventPayload extends JsonObject {
+  confirmationRequired?: true;
+  proposalId?: string;
+  toolCallId?: string;
+  toolName?: string;
+  reason?: string;
+}
+
+export type ProductVisibleRunEvent = RunEvent & {
+  type: RunEventType;
+  payload: JsonObject | MessageRunEventPayload | ToolCallRunEventPayload | PermissionDecisionRunEventPayload | ConfirmationRequestedRunEventPayload;
+};
+
 export interface BusinessEffectProposal {
   id: string;
   proposalId?: string;
@@ -1166,6 +1226,12 @@ export interface CreateProjectSessionRequest {
 
 export interface CreateSessionRunRequest {
   sessionId: string;
+  agentId?: string;
+  agentPackageId?: string;
+  /** @deprecated Use agentId. Accepted as a compatibility alias by Control Plane. */
+  requestedAgentId?: string;
+  /** @deprecated Use agentPackageId. Accepted as a compatibility alias by Control Plane. */
+  requestedAgentPackageId?: string;
   input: JsonObject;
   contextPatch?: JsonObject;
   model?: ModelSelection;

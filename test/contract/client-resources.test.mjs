@@ -199,7 +199,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.agentPackages.validateVersion("sample.assistant", "1.0.0");
   await client.sessions.sessionWorld("session_1");
   await client.runs.create({ projectId: "project_sample_1", agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by direct route" }, idempotencyKey: "idem_direct_project_run" });
-  await client.runs.createForSession({ sessionId: "session_1", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
+  await client.runs.createForSession({ sessionId: "session_1", agentPackageId: "sample.assistant", agentId: "default", input: {}, model: { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } } });
   await client.runs.runPermissionBoundary("run_1");
   await client.runs.providerSurface("run_1");
   await client.runs.providerSurfaceExplain("run_1");
@@ -282,6 +282,8 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   assert.equal("workspaceId" in directProjectRunBody, false);
   assert.equal("workspaceViewId" in directProjectRunBody, false);
   const sessionRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/sessions/session_1/runs").body);
+  assert.equal(sessionRunBody.agentPackageId, "sample.assistant");
+  assert.equal(sessionRunBody.agentId, "default");
   assert.deepEqual(sessionRunBody.model, { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } });
   assert.equal("apiKey" in sessionRunBody.model, false);
 });

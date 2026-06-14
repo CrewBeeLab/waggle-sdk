@@ -12,7 +12,12 @@ test("SDK interactive layer uses HTTP/SSE endpoints and reduces run stream event
     if (path === "/waggle/v1/client/compatibility") return jsonResponse({ compatibility: { status: "compatible" }, streaming: { preferred: "sse" } });
     if (path === "/waggle/v1/doctor") return jsonResponse({ status: "ok" });
     if (path === "/waggle/v1/projects/project_1/doctor") return jsonResponse({ status: "ok", project: { projectId: "project_1" } });
-    if (path === "/waggle/v1/runs/run_1/events:stream") return new Response("event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_1\",\"sequence\":1,\"type\":\"run.succeeded\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{}}\n\n", { status: 200, headers: { "content-type": "text/event-stream" } });
+    if (path === "/waggle/v1/runs/run_1/events:stream") return new Response([
+      "event: run.event\ndata: {\"id\":\"trace_1\",\"runId\":\"run_1\",\"sequence\":1,\"type\":\"message.delta\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{\"content\":\"Thinking\"}}\n\n",
+      "event: run.event\ndata: {\"id\":\"trace_2\",\"runId\":\"run_1\",\"sequence\":2,\"type\":\"tool.call.started\",\"timestamp\":\"2026-06-05T00:00:00.100Z\",\"payload\":{\"toolName\":\"sample.read\"}}\n\n",
+      "event: run.event\ndata: {\"id\":\"trace_3\",\"runId\":\"run_1\",\"sequence\":3,\"type\":\"tool.call.completed\",\"timestamp\":\"2026-06-05T00:00:00.200Z\",\"payload\":{\"toolName\":\"sample.read\"}}\n\n",
+      "event: run.event\ndata: {\"id\":\"trace_4\",\"runId\":\"run_1\",\"sequence\":4,\"type\":\"run.succeeded\",\"timestamp\":\"2026-06-05T00:00:00.300Z\",\"payload\":{}}\n\n"
+    ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
     if (path === "/waggle/v1/runs/run_1") return jsonResponse({ id: "run_1", status: "succeeded" });
     return jsonResponse({ error: "not_found" }, 404);
   };
@@ -31,7 +36,8 @@ test("SDK interactive layer uses HTTP/SSE endpoints and reduces run stream event
   assert.ok(calls.includes("GET /waggle/v1/projects/project_1/doctor"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_1/events:stream"));
   assert.equal(states.at(-1)?.completed, true);
-  assert.equal(states.at(-1)?.lastSequence, 1);
+  assert.equal(states.at(-1)?.lastSequence, 4);
+  assert.deepEqual(states.at(-1)?.events.filter((event) => event.kind === "run_event").map((event) => event.type), ["message.delta", "tool.call.started", "tool.call.completed", "run.succeeded"]);
 });
 
 test("SDK interactive layer creates local projects and falls back to polling after non-terminal SSE replay", async () => {

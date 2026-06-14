@@ -43,6 +43,8 @@ const evidence = await waggle.fetchEvidence(run.runId);
 
 Run creation only transmits caller intent. If `agentPackageId` or `agentId` is omitted, Control Plane resolves the Project/default AgentPackage and package default Agent; the SDK does not fill `sample.assistant` locally.
 
+Session-bound runs support the same root-agent intent via `client.runs.createForSession({ sessionId, agentId, agentPackageId, input })`. Waggle still owns execution: `/runs/:id/execute` drives the PI/OpenCode-style loop to terminal, all tools go through Waggle Tool Proxy and permission boundaries, and Desktop/product clients only send, stream, approve, and display. `watchRun` / `streamRun` pass through product-visible SSE events including `message.delta`, `message.completed`, `tool.call.started`, `tool.call.completed`, `tool.call.failed`, `permission.decision.recorded`, and `confirmation.requested`.
+
 ## Session lifecycle
 
 Product/client code should use **Archive Session** semantics: `active -> archived`. Use `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. `closeSession(...)` / `sessions.close(...)` remain deprecated compatibility wrappers only. Project session lists hide archived sessions by default; pass `{ includeArchived: true }` to include historical archived sessions.

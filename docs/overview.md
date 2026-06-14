@@ -33,6 +33,8 @@ const run = await client.runs.create({
 
 The SDK passes `agentPackageId` and `agentId` through when supplied. Defaults are resolved by Control Plane from Project bindings, package `defaultAgentId`, or the built-in `waggle.default-assistant` package.
 
+Session-bound runs also accept root-agent intent: `client.runs.createForSession({ sessionId, agentId, agentPackageId, input })`. Clients do not run a local tool loop. `client.runs.execute(runId)` asks Control Plane to drive the PI/OpenCode-style agent loop to terminal, with every tool call enforced by Waggle Tool Proxy / RunPermissionBoundary. `interactive.streamRun` and `interactive.watchRun` preserve product-visible SSE loop events such as `message.delta`, `message.completed`, `tool.call.started`, `tool.call.completed`, `tool.call.failed`, `permission.decision.recorded`, and `confirmation.requested`.
+
 ## Session lifecycle
 
 The public lifecycle is `active -> archived`. New code should call `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. Deprecated `closeSession(...)` / `sessions.close(...)` methods are compatibility wrappers for older integrations and should not be used in UI copy or new product flows. `client.projects.listSessions(projectId)` returns active sessions by default; use `{ includeArchived: true }` for history views.
