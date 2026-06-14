@@ -38,6 +38,6 @@ export const forbiddenBoundaryTerms = [
   ["Run", "Token"].join("")
 ] as const;
 
-export const forbiddenAgentPackagePatterns = ["agentId", "mode", "allowedAgents", "allowedModes"] as const;
+export const forbiddenAgentPackagePatterns = ["mode", "entrypointId", "publicEntryId", "memberId", "allowedAgents", "allowedModes", "agentId + mode routing"] as const;
 
 export const forbiddenToolPatterns = ["product.api.call", "execute_anything", "manage_everything", "raw_sql", "http.fetch_any", "arbitrary_url_fetch"] as const;

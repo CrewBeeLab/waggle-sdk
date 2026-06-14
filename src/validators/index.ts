@@ -48,7 +48,8 @@ export function validateAgentPackageManifest(value: unknown): ValidationReport {
   if (record.kind !== undefined && record.kind !== "AgentPackage") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_KIND", "$.kind", "AgentPackage kind must be AgentPackage when provided."));
   if (!isNonEmptyString(record.packageId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_ID", "$.packageId", "AgentPackage packageId must be a non-empty string."));
   if (!isNonEmptyString(record.version)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_VERSION", "$.version", "AgentPackage version must be a non-empty string."));
-  if (hasForbiddenAgentPackageKey(record)) diagnostics.push(errorDiagnostic("WAGGLE_FORBIDDEN_AGENT_PACKAGE_PATTERN", "$", "AgentPackage must not use agentId/mode or allowedAgents/allowedModes."));
+  if (hasForbiddenAgentPackageKey(record)) diagnostics.push(errorDiagnostic("WAGGLE_FORBIDDEN_AGENT_PACKAGE_PATTERN", "$", "AgentPackage must not use mode, entrypointId/memberId, or allowedAgents/allowedModes routing."));
+  diagnostics.push(...validateAgentDefinitions(record, toolManifest));
   if (!hasDeclaredTools(record, toolManifest)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_TOOLS", "$.tools", "AgentPackage must declare toolManifest.allowedTools or tools."));
   if (!hasDefaultDeny(policy, permissions)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_DENY", "$.permissions.defaultToolDecision", "AgentPackage permissions must default to deny."));
   if (hasLegacyPolicy && policy.noSelfModification !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_SELF_AUTH", "$.policy.noSelfModification", "AgentPackage must not self-modify or self-authorize."));
@@ -101,10 +102,12 @@ export function validateCreateProjectRunRequest(value: unknown): ValidationRepor
   const diagnostics: ValidationDiagnostic[] = [];
 
   if (!isNonEmptyString(record.projectId) && !isRecord(record.project)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PROJECT_REF", "$", "Project-first run creation requires a Waggle projectId or inline project externalRef upsert request."));
-  if (!isNonEmptyString(record.agentPackageId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PACKAGE_ID", "$.agentPackageId", "Project-first run creation requires agentPackageId."));
+  if (record.agentPackageId !== undefined && !isNonEmptyString(record.agentPackageId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_PACKAGE_ID", "$.agentPackageId", "agentPackageId must be a non-empty string when provided; omit it to let Control Plane resolve the default AgentPackage."));
+  if (record.agentId !== undefined && !isNonEmptyString(record.agentId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_AGENT_ID", "$.agentId", "agentId must be a non-empty package-scoped string when provided."));
   if (!isNonEmptyString(record.actorRef)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_ACTOR", "$.actorRef", "Project-first run creation requires actorRef."));
   if (!isRecord(record.input)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_INPUT", "$.input", "Project-first run input must be an object payload."));
   if ("workspaceId" in record || "workspaceViewId" in record || "defaultWorkspaceId" in record) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_INTERNAL_WORKSPACE_ID", "$", "Ordinary SDK run creation must not send internal Workspace identifiers."));
+  if ("entrypointId" in record || "memberId" in record || "mode" in record) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_RUN_DEPRECATED_AGENT_ROUTING", "$", "RunRequest must use optional agentPackageId and package-scoped agentId, not entrypointId/memberId/mode."));
 
   return reportFromDiagnostics(diagnostics);
 }
@@ -148,8 +151,8 @@ export function validateNoDeprecatedBoundaryTerms(value: string): ValidationRepo
 }
 
 export function validateNoForbiddenAgentPackagePatterns(value: string): ValidationReport {
-  return /allowedAgents|allowedModes|agentId\s*[:=]|mode\s*[:=]/.test(value)
-    ? errorReport("WAGGLE_FORBIDDEN_AGENT_PACKAGE_PATTERN", "$", "AgentPackage must not use agentId/mode or allowedAgents/allowedModes.")
+  return /allowedAgents|allowedModes|entrypointId|publicEntryId|memberId|agentId\s*\+\s*mode|mode\s*[:=]/.test(value)
+    ? errorReport("WAGGLE_FORBIDDEN_AGENT_PACKAGE_PATTERN", "$", "AgentPackage must not use mode, entrypointId/memberId, or allowedAgents/allowedModes routing.")
     : okReport();
 }
 
@@ -185,7 +188,63 @@ function isStringArray(value: unknown): value is string[] {
 }
 
 function hasForbiddenAgentPackageKey(value: Record<string, unknown>): boolean {
-  return "agentId" in value || "mode" in value || "allowedAgents" in value || "allowedModes" in value;
+  return "mode" in value || "entrypointId" in value || "publicEntryId" in value || "memberId" in value || "allowedAgents" in value || "allowedModes" in value;
+}
+
+function validateAgentDefinitions(record: Record<string, unknown>, toolManifest: Record<string, unknown>): ValidationDiagnostic[] {
+  const diagnostics: ValidationDiagnostic[] = [];
+  const defaultAgentId = record.defaultAgentId;
+  if (!isNonEmptyString(defaultAgentId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_AGENT", "$.defaultAgentId", "AgentPackage must declare defaultAgentId."));
+  const agents = Array.isArray(record.agents) ? record.agents : undefined;
+  if (agents === undefined || agents.length === 0) {
+    diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_AGENTS", "$.agents", "AgentPackage must declare one or more AgentDefinition entries."));
+    return diagnostics;
+  }
+  const ids = new Set<string>();
+  const packageTools = new Set(readDeclaredToolNames(record, toolManifest));
+  for (let index = 0; index < agents.length; index += 1) {
+    const agent = asRecord(agents[index]);
+    const path = `$.agents[${index}]`;
+    const agentId = agent.agentId;
+    if (!isNonEmptyString(agentId)) {
+      diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DEFINITION_ID", `${path}.agentId`, "AgentDefinition.agentId must be a non-empty package-scoped string."));
+      continue;
+    }
+    if (ids.has(agentId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DEFINITION_DUPLICATE", `${path}.agentId`, `Duplicate AgentDefinition.agentId: ${agentId}.`));
+    ids.add(agentId);
+    if (!isNonEmptyString(agent.displayName)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DEFINITION_DISPLAY_NAME", `${path}.displayName`, "AgentDefinition.displayName must be a non-empty string."));
+    if (!isAgentRole(agent.role)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DEFINITION_ROLE", `${path}.role`, "AgentDefinition.role must be a known role."));
+    const runnable = asRecord(agent.runnable);
+    if (agent.runnable !== undefined && typeof runnable.fromRunRequest !== "boolean") diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DEFINITION_RUNNABLE", `${path}.runnable.fromRunRequest`, "AgentDefinition.runnable.fromRunRequest must be boolean when runnable is provided."));
+    const policyOverlay = asRecord(agent.policyOverlay);
+    for (const toolName of isStringArray(policyOverlay.allowedTools) ? policyOverlay.allowedTools : []) {
+      if (!packageTools.has(toolName)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_POLICY_OVERLAY_EXCEEDS_PACKAGE", `${path}.policyOverlay.allowedTools`, `Agent policyOverlay.allowedTools exceeds package toolManifest/tools: ${toolName}.`));
+    }
+    const delegation = asRecord(agent.delegation);
+    for (const delegatedAgentId of isStringArray(delegation.canDelegateTo) ? delegation.canDelegateTo : []) {
+      if (!agents.some((candidate) => asRecord(candidate).agentId === delegatedAgentId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DELEGATION_UNKNOWN", `${path}.delegation.canDelegateTo`, `Delegation references unknown agentId: ${delegatedAgentId}.`));
+    }
+    for (const delegatorAgentId of isStringArray(delegation.canBeDelegatedBy) ? delegation.canBeDelegatedBy : []) {
+      if (!agents.some((candidate) => asRecord(candidate).agentId === delegatorAgentId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_DELEGATION_UNKNOWN", `${path}.delegation.canBeDelegatedBy`, `Delegation references unknown agentId: ${delegatorAgentId}.`));
+    }
+  }
+  if (isNonEmptyString(defaultAgentId)) {
+    if (!ids.has(defaultAgentId)) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_AGENT", "$.defaultAgentId", `defaultAgentId does not reference an AgentDefinition: ${defaultAgentId}.`));
+    const defaultAgent = agents.map(asRecord).find((agent) => agent.agentId === defaultAgentId);
+    const defaultRunnable = asRecord(defaultAgent?.runnable).fromRunRequest;
+    if (defaultAgent !== undefined && defaultRunnable !== true) diagnostics.push(errorDiagnostic("WAGGLE_AGENT_PACKAGE_DEFAULT_AGENT_RUNNABLE", "$.defaultAgentId", `defaultAgentId must reference an agent with runnable.fromRunRequest=true: ${defaultAgentId}.`));
+  }
+  return diagnostics;
+}
+
+function readDeclaredToolNames(record: Record<string, unknown>, toolManifest: Record<string, unknown>): readonly string[] {
+  const manifestTools = isStringArray(toolManifest.allowedTools) ? toolManifest.allowedTools : [];
+  const documentTools = Array.isArray(record.tools) ? record.tools.map((tool) => asRecord(tool).name).filter(isNonEmptyString) : [];
+  return [...manifestTools, ...documentTools];
+}
+
+function isAgentRole(value: unknown): boolean {
+  return value === "lead" || value === "planner" || value === "executor" || value === "reviewer" || value === "researcher" || value === "critic" || value === "assistant" || value === "custom";
 }
 
 function hasDeclaredTools(record: Record<string, unknown>, toolManifest: Record<string, unknown>): boolean {

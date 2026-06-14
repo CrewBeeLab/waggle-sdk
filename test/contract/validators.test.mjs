@@ -21,6 +21,7 @@ test("manifest validators enforce semantic contract preflight", () => {
   assert.equal(validateToolDefinition(validToolDefinition()).ok, true);
   assert.equal(validateCreateProjectRequest(validProjectRequest()).ok, true);
   assert.equal(validateCreateProjectRunRequest(validProjectRunRequest()).ok, true);
+  assert.equal(validateCreateProjectRunRequest({ ...validProjectRunRequest(), agentPackageId: undefined, agentId: "default" }).ok, true);
   assert.equal(validateRunEvent(validRunEvent()).ok, true);
   assert.equal(validateRunPermissionBoundaryView(validRunPermissionBoundary()).ok, true);
 });
@@ -51,6 +52,8 @@ test("Project validator accepts typeless filesystem config and rejects Project t
 test("regression validators block deprecated or forbidden public patterns", () => {
   assert.equal(validateNoDeprecatedBoundaryTerms("CapabilityToken").ok, false);
   assert.equal(validateNoForbiddenAgentPackagePatterns("allowedAgents: []").ok, false);
+  assert.equal(validateNoForbiddenAgentPackagePatterns("agentId: default").ok, true);
+  assert.equal(validateNoForbiddenAgentPackagePatterns("entrypointId: default").ok, false);
   assert.equal(validateNoForbiddenToolPatterns("execute_anything").ok, false);
   assert.equal(validateNoForbiddenToolPatterns("http.fetch_any").ok, false);
   assert.equal(validateNoForbiddenToolPatterns("arbitrary URL fetch").ok, false);
@@ -93,6 +96,8 @@ function validAgentPackage() {
     displayName: "Sample Assistant",
     version: "0.7.0",
     productId: "sample-product",
+    defaultAgentId: "default",
+    agents: [{ agentId: "default", displayName: "Sample Assistant", role: "assistant", runnable: { fromRunRequest: true, default: true }, policyOverlay: { allowedTools: ["sample.read", "sample.propose"] } }],
     runtime: { preferredAdapter: "pi-core", supportedAdapters: ["pi-core"] },
     profile: { mission: "Demonstrate a focused governed AgentPackage." },
     toolManifest: { allowedTools: ["sample.read", "sample.propose"] },
@@ -115,6 +120,8 @@ function validDocumentStyleAgentPackage() {
     version: "0.7.0",
     productIntegrationId: "sample-product",
     packageKind: "agent",
+    defaultAgentId: "docs-assistant",
+    agents: [{ agentId: "docs-assistant", displayName: "Docs Assistant", role: "assistant", runnable: { fromRunRequest: true, default: true }, policyOverlay: { allowedTools: ["sample.read"] } }],
     runtime: { adapter: "pi-core", workerProfile: "product_api", isolationProfile: "product_api" },
     profile: { name: "Docs Assistant", mission: "Answer product questions.", instructions: ["Use declared tools only."] },
     tools: [{ name: "sample.read" }],

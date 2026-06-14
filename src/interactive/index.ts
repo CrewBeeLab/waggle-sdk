@@ -29,7 +29,9 @@ export interface ClientProjectRef {
 
 export interface CreateClientRunInput {
   readonly projectId: string;
-  readonly agentPackageId: string;
+  readonly agentPackageId?: string;
+  readonly agentPackageVersion?: string;
+  readonly agentId?: string;
   readonly actorRef: string;
   readonly input: JsonObject;
   readonly modelRequest?: CreateProjectRunRequest["modelRequest"];
@@ -151,7 +153,9 @@ export const createWaggleClientCore = createWaggleInteractiveClient;
 function createProjectRunRequest(input: CreateClientRunInput): CreateProjectRunRequest {
   return {
     projectId: input.projectId,
-    agentPackageId: input.agentPackageId,
+    ...(input.agentPackageId === undefined ? {} : { agentPackageId: input.agentPackageId }),
+    ...(input.agentPackageVersion === undefined ? {} : { agentPackageVersion: input.agentPackageVersion }),
+    ...(input.agentId === undefined ? {} : { agentId: input.agentId }),
     actorRef: input.actorRef,
     input: input.input,
     ...(input.modelRequest === undefined ? {} : { modelRequest: input.modelRequest }),

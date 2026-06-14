@@ -23,12 +23,15 @@ const { project } = await client.projects.upsert({
 
 const run = await client.runs.create({
   projectId: project.projectId,
-  agentPackageId: "honeydo.todo-manager",
+  agentPackageId: "honeydo.todo-manager", // optional; server resolves default when omitted
+  agentId: "todo-lead", // optional package-scoped root agent
   actorRef: "user:yong",
   input: { task: "整理本周待办" },
   idempotencyKey: "honeydo:user:yong:msg:001"
 });
 ```
+
+The SDK passes `agentPackageId` and `agentId` through when supplied. Defaults are resolved by Control Plane from Project bindings, package `defaultAgentId`, or the built-in `waggle.default-assistant` package.
 
 ## Doctor and evidence
 

@@ -863,6 +863,7 @@ export interface CreateProjectAgentPackageBindingRequest {
   readonly versionRange?: string;
   readonly enabled?: boolean;
   readonly defaultFor?: readonly string[];
+  readonly defaultAgentId?: string;
   readonly policyOverride?: Partial<ProjectPolicyView>;
 }
 
@@ -891,6 +892,8 @@ export interface AgentPackageManifest {
   productId?: string;
   productIntegrationId?: string;
   packageKind?: "agent" | "team" | "flow";
+  defaultAgentId: string;
+  agents: readonly AgentDefinition[];
   runtime: {
     preferredAdapter?: RuntimeAdapterId;
     supportedAdapters?: readonly RuntimeAdapterId[];
@@ -945,6 +948,18 @@ export interface AgentPackageManifest {
   };
 }
 
+export interface AgentDefinition {
+  agentId: string;
+  displayName: string;
+  role: "lead" | "planner" | "executor" | "reviewer" | "researcher" | "critic" | "assistant" | "custom";
+  description?: string;
+  runnable?: { fromRunRequest: boolean; default?: boolean; allowedTaskKinds?: readonly string[] };
+  requirementsOverlay?: JsonObject;
+  policyOverlay?: { allowedTools?: readonly string[]; askTools?: readonly string[]; deniedTools?: readonly string[]; allowedContexts?: readonly string[]; allowedWorkspaceActions?: readonly string[] };
+  delegation?: { canDelegateTo?: readonly string[]; canBeDelegatedBy?: readonly string[]; requiresReturnSummary?: boolean; returnContract?: "findings" | "review" | "patch" | "proposal" | "freeform" };
+  modelPreference?: { modelProfileId?: string; reasoningEffort?: "auto" | "low" | "medium" | "high" };
+}
+
 export interface AgentSessionRecord {
   id: string;
   productId: string;
@@ -966,12 +981,20 @@ export interface AgentRunRecord {
   sessionId: string;
   projectId?: string;
   productId: string;
+  workspaceId: string;
   actorUserId: string;
   packageRef: PackageRef;
+  requestedAgentPackageId?: string;
+  requestedAgentId?: string;
+  resolvedAgentPackageSource?: "request" | "session_binding" | "project_default" | "template_expanded_default" | "deployment_default" | "waggle_builtin_default";
+  resolvedAgentId?: string;
+  resolvedAgentSource?: "request" | "session_default" | "project_default" | "package_default" | "single_runnable_agent";
   status: AgentRunStatus;
   inputRef: string;
   model?: ModelSelection;
+  runModelSurfaceId?: string;
   runPermissionBoundaryId?: string;
+  workspaceViewId?: string;
   workerId?: string;
   environmentId?: string;
   idempotencyKey?: string;
@@ -1046,6 +1069,10 @@ export interface RunPermissionBoundaryView {
   workspaceId: string;
   actorUserId: string;
   packageVersion: string;
+  rootAgentId?: string;
+  allowedAgentIds?: readonly string[];
+  agentRules?: JsonObject;
+  agentGraphHash?: string;
   environmentRef: string;
   allowedTools: readonly string[];
   askTools: readonly string[];
@@ -1083,7 +1110,9 @@ export interface AgentSessionResponse {
 export interface CreateProjectRunRequest {
   projectId?: string;
   project?: CreateProjectRequest;
-  agentPackageId: string;
+  agentPackageId?: string;
+  agentPackageVersion?: string;
+  agentId?: string;
   actorRef: string;
   input: JsonObject;
   contextRefs?: readonly string[];
@@ -1108,6 +1137,13 @@ export interface ProjectRunResponse {
   id: string;
   status: string;
   projectId: string;
+  agentPackageId: string;
+  agentPackageVersion: string;
+  requestedAgentPackageId?: string;
+  requestedAgentId?: string;
+  resolvedAgentPackageSource?: "request" | "session_binding" | "project_default" | "template_expanded_default" | "deployment_default" | "waggle_builtin_default";
+  resolvedAgentId?: string;
+  resolvedAgentSource?: "request" | "session_default" | "project_default" | "package_default" | "single_runnable_agent";
   actorUserId: string;
   inputRef: string;
   idempotencyKey?: string;

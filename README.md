@@ -27,7 +27,8 @@ const project = await waggle.resolveProject({
 
 const run = await waggle.createRun({
   projectId: project.projectId,
-  agentPackageId: "honeydo.todo-manager",
+  agentPackageId: "honeydo.todo-manager", // optional; omit for Control Plane default package
+  agentId: "todo-lead", // optional package-scoped root agent
   actorRef: "user:yong",
   input: { task: "整理我本周的待办事项" },
   idempotencyKey: "honeydo:user:yong:msg:001"
@@ -39,6 +40,8 @@ for await (const state of waggle.watchRun(run.runId)) {
 
 const evidence = await waggle.fetchEvidence(run.runId);
 ```
+
+Run creation only transmits caller intent. If `agentPackageId` or `agentId` is omitted, Control Plane resolves the Project/default AgentPackage and package default Agent; the SDK does not fill `sample.assistant` locally.
 
 ## Subpaths
 

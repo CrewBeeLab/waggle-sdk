@@ -40,6 +40,8 @@ export const fixtures = {
       version: "0.7.0",
       productIntegrationId: "sample-product",
       packageKind: "agent",
+      defaultAgentId: "default",
+      agents: [{ agentId: "default", displayName: "Sample Assistant", role: "assistant", runnable: { fromRunRequest: true, default: true }, policyOverlay: { allowedTools: ["sample.resources.search"] } }],
       runtime: { adapter: "pi-core", workerProfile: "product_api", isolationProfile: "product_api" },
       profile: { mission: "Answer product questions inside a governed boundary.", instructions: ["Use only declared tools."] },
       tools: [{ name: "sample.resources.search" }],
