@@ -6,7 +6,7 @@ export interface PackageRef {
   version: string;
 }
 
-export type AgentSessionStatus = "active" | "idle" | "closed" | "archived";
+export type AgentSessionStatus = "active" | "idle" | "archived";
 
 export interface ModelCredentialRef {
   kind: "env" | "secret_store" | "product_integration";
@@ -562,8 +562,12 @@ export interface PublicProjectSessionView {
   environmentId: string;
   createdAt: string;
   updatedAt: string;
-  closedAt?: string;
+  archivedAt?: string;
   metadata?: JsonObject;
+}
+
+export interface ListProjectSessionsOptions {
+  includeArchived?: boolean;
 }
 
 export interface ProjectSessionsResponse {
@@ -967,11 +971,13 @@ export interface AgentSessionRecord {
   workspaceId: string;
   actorUserId: string;
   packageRef: PackageRef;
-  status: "active" | "idle" | "closed" | "archived";
+  status: AgentSessionStatus;
   environmentId: string;
   currentWorkerId?: string;
   createdAt: string;
   updatedAt: string;
+  archivedAt?: string;
+  /** @deprecated Use archivedAt. Retained only for historical persisted records. */
   closedAt?: string;
   metadata?: JsonObject;
 }

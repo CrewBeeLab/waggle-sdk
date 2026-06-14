@@ -44,6 +44,7 @@ export const waggleClientResourceRoutes = [
   { method: "POST", path: "/waggle/v1/projects/{projectId}/sessions", resource: "projects.createSession" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/sessions", resource: "projects.listSessions" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/sessions/{sessionId}", resource: "projects.getSession" },
+  { method: "POST", path: "/waggle/v1/projects/{projectId}/sessions/{sessionId}/archive", resource: "projects.archiveSession" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/sessions/{sessionId}/close", resource: "projects.closeSession" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/runs", resource: "projects.createRun" },
 
@@ -100,6 +101,7 @@ export const waggleClientResourceRoutes = [
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/provider-profile", resource: "sessions.createProviderProfile" },
   { method: "GET", path: "/waggle/v1/sessions/{sessionId}/provider-profile", resource: "sessions.getProviderProfile" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/compact", resource: "sessions.compact" },
+  { method: "POST", path: "/waggle/v1/sessions/{sessionId}/archive", resource: "sessions.archive" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/close", resource: "sessions.close" },
   { method: "POST", path: "/waggle/v1/sessions/{sessionId}/runs", resource: "runs.createForSession" },
 

@@ -21,6 +21,7 @@ import type {
   CreateSessionRunRequest,
   CreateAgentSessionRequest,
   JsonObject,
+  ListProjectSessionsOptions,
   ListProjectsRequest,
   ListProjectsResponse,
   PatchProjectRequest,
@@ -156,8 +157,10 @@ export interface WaggleClient {
     bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
     artifacts(projectId: string): Promise<ProjectArtifactsResponse>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
-    listSessions(projectId: string): Promise<ProjectSessionsResponse>;
+    listSessions(projectId: string, options?: ListProjectSessionsOptions): Promise<ProjectSessionsResponse>;
     getSession(projectId: string, sessionId: string): Promise<JsonObject>;
+    archiveSession(projectId: string, sessionId: string, body?: JsonObject): Promise<JsonObject>;
+    /** @deprecated Use archiveSession(). */
     closeSession(projectId: string, sessionId: string, body?: JsonObject): Promise<JsonObject>;
     createRun(projectId: string, request: Omit<CreateProjectRunRequest, "projectId">): Promise<ProjectRunResponse>;
   };
@@ -228,6 +231,8 @@ export interface WaggleClient {
     createProviderProfile(sessionId: string, request: CreateSessionProviderProfileRequest): Promise<SessionProviderProfile>;
     getProviderProfile(sessionId: string): Promise<SessionProviderProfile>;
     compact(sessionId: string, body?: JsonObject): Promise<JsonObject>;
+    archive(sessionId: string, body?: JsonObject): Promise<JsonObject>;
+    /** @deprecated Use archive(). */
     close(sessionId: string, body?: JsonObject): Promise<JsonObject>;
   };
   readonly runs: {
@@ -365,8 +370,9 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
       artifacts: (projectId) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts`),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
-      listSessions: (projectId) => get<ProjectSessionsResponse>(`/waggle/v1/projects/${encode(projectId)}/sessions`),
+      listSessions: (projectId, options) => get<ProjectSessionsResponse>(`/waggle/v1/projects/${encode(projectId)}/sessions${projectSessionsQuery(options)}`),
       getSession: (projectId, sessionId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}`),
+      archiveSession: (projectId, sessionId, body) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}/archive`, body),
       closeSession: (projectId, sessionId, body) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}/close`, body),
       createRun: (projectId, runRequest) => post<ProjectRunResponse>(`/waggle/v1/projects/${encode(projectId)}/runs`, runRequest),
     },
@@ -401,6 +407,7 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       createProviderProfile: (sessionId, profileRequest) => post<SessionProviderProfile>(`/waggle/v1/sessions/${encode(sessionId)}/provider-profile`, profileRequest),
       getProviderProfile: (sessionId) => get<SessionProviderProfile>(`/waggle/v1/sessions/${encode(sessionId)}/provider-profile`),
       compact: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/compact`, body),
+      archive: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/archive`, body),
       close: (sessionId, body) => post<JsonObject>(`/waggle/v1/sessions/${encode(sessionId)}/close`, body),
     },
     runs: {
@@ -482,6 +489,10 @@ function encode(value: string): string {
 function projectListQuery(options: ListProjectsRequest | undefined): string {
   void options;
   return "";
+}
+
+function projectSessionsQuery(options: ListProjectSessionsOptions | undefined): string {
+  return options?.includeArchived === true ? "?includeArchived=true" : "";
 }
 
 function providerAvailabilityQuery(options: { readonly scopeType?: string; readonly scopeRef?: string } | undefined): string {

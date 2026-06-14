@@ -34,10 +34,12 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/artifacts"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/sessions"));
+  assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions/{sessionId}/archive"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/runs"));
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/evidence"));
+  assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/confirmations/{confirmationId}"));
   assert.ok(routeKeys.has("PATCH /waggle/v1/product-integrations/{productId}"));
   assert.ok(routeKeys.has("GET /waggle/v1/product-integrations/{productId}/tools"));
@@ -159,7 +161,9 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.projects.artifacts("project_sample_1");
   await client.projects.createSession("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample" });
   await client.projects.listSessions("project_sample_1");
+  await client.projects.listSessions("project_sample_1", { includeArchived: true });
   await client.projects.getSession("project_sample_1", "session_1");
+  await client.projects.archiveSession("project_sample_1", "session_1");
   await client.projects.closeSession("project_sample_1", "session_1");
   await client.projects.createRun("project_sample_1", { agentPackageId: "sample.assistant", actorRef: "user:sample", input: { message: "Run by project route" }, idempotencyKey: "idem_project_route" });
   await client.productIntegrations.list();
@@ -228,7 +232,9 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/projects/project_sample_1/artifacts",
     "POST /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions",
+    "GET /waggle/v1/projects/project_sample_1/sessions",
     "GET /waggle/v1/projects/project_sample_1/sessions/session_1",
+    "POST /waggle/v1/projects/project_sample_1/sessions/session_1/archive",
     "POST /waggle/v1/projects/project_sample_1/sessions/session_1/close",
     "POST /waggle/v1/projects/project_sample_1/runs",
     "GET /waggle/v1/product-integrations",
@@ -270,6 +276,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/explain/tool-call",
   ]);
   assert.equal(new URL(calls[7].url).search, "");
+  assert.ok(calls.some((call) => new URL(call.url).pathname === "/waggle/v1/projects/project_sample_1/sessions" && new URL(call.url).search === "?includeArchived=true"));
   const directProjectRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/runs").body);
   assert.equal(directProjectRunBody.projectId, "project_sample_1");
   assert.equal("workspaceId" in directProjectRunBody, false);

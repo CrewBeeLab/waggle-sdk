@@ -33,6 +33,10 @@ const run = await client.runs.create({
 
 The SDK passes `agentPackageId` and `agentId` through when supplied. Defaults are resolved by Control Plane from Project bindings, package `defaultAgentId`, or the built-in `waggle.default-assistant` package.
 
+## Session lifecycle
+
+The public lifecycle is `active -> archived`. New code should call `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. Deprecated `closeSession(...)` / `sessions.close(...)` methods are compatibility wrappers for older integrations and should not be used in UI copy or new product flows. `client.projects.listSessions(projectId)` returns active sessions by default; use `{ includeArchived: true }` for history views.
+
 ## Doctor and evidence
 
 Use `runWaggleDoctor(client)` before a production rollout and `client.runs.evidence(runId)` / `interactive.fetchEvidence(runId)` for run inspection. Evidence is a governance export; it is not a business database payload and must remain redacted.

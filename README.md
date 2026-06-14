@@ -43,6 +43,10 @@ const evidence = await waggle.fetchEvidence(run.runId);
 
 Run creation only transmits caller intent. If `agentPackageId` or `agentId` is omitted, Control Plane resolves the Project/default AgentPackage and package default Agent; the SDK does not fill `sample.assistant` locally.
 
+## Session lifecycle
+
+Product/client code should use **Archive Session** semantics: `active -> archived`. Use `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. `closeSession(...)` / `sessions.close(...)` remain deprecated compatibility wrappers only. Project session lists hide archived sessions by default; pass `{ includeArchived: true }` to include historical archived sessions.
+
 ## Subpaths
 
 ```text
