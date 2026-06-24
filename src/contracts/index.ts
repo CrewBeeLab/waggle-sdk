@@ -161,15 +161,76 @@ export interface RunModelSurfaceExplainResponse {
   explain: readonly JsonObject[];
 }
 
+export type RunEventSource = "control_plane" | "runtime" | "model" | "tool_proxy" | "workspace_guard" | "provider" | "user" | "system";
+export type RunEventVisibility = "user" | "developer" | "audit" | "product" | "dev_console" | "internal";
+export type RunEventRedactionLevel = "none" | "partial" | "full";
+
+export interface RunEventCorrelation {
+  messageId?: string;
+  messagePartId?: string;
+  toolCallId?: string;
+  permissionDecisionId?: string;
+  confirmationId?: string;
+  workspaceOperationId?: string;
+  diffId?: string;
+  artifactId?: string;
+  proposalId?: string;
+  runProviderSurfaceId?: string;
+  runPermissionBoundaryId?: string;
+}
+
+export interface ToolPreview {
+  kind: "text" | "code" | "file" | "diff" | "terminal" | "json_summary" | "none";
+  label?: string;
+  content?: string;
+  path?: string;
+  language?: string;
+  lineCount?: number;
+  byteSize?: number;
+  truncated?: boolean;
+  stdoutPreview?: string;
+  stderrPreview?: string;
+  exitCode?: number;
+  summaryItems?: readonly { readonly label: string; readonly value: string }[];
+}
+
+export interface ToolCallPublicView {
+  toolCallId: string;
+  toolName?: string;
+  displayName: string;
+  title: string;
+  subtitle?: string;
+  summary: string;
+  target?: string;
+  status: "pending" | "running" | "succeeded" | "failed" | "denied" | "needs_approval";
+  effect: "read" | "propose" | "draft" | "event" | "write" | "destructive" | "execute" | "external" | "system" | string;
+  riskLevel: "low" | "medium" | "high" | "critical" | "system" | string;
+  durationMs?: number;
+  inputPreview?: ToolPreview;
+  outputPreview?: ToolPreview;
+  relatedFiles?: readonly JsonObject[];
+  diffRef?: JsonObject;
+  artifactRef?: JsonObject;
+  confirmationRef?: JsonObject;
+  actions?: readonly JsonObject[];
+  developerRefs?: JsonObject;
+}
+
 export interface RunEvent {
   id: string;
+  eventId?: string;
   runId: string;
   sessionId: string;
+  projectId?: string;
   sequence: number;
   type: string;
   timestamp: string;
   payload: JsonObject;
-  visibility: "product" | "dev_console" | "internal";
+  source?: RunEventSource;
+  visibility: RunEventVisibility;
+  redactionLevel?: RunEventRedactionLevel;
+  correlation?: RunEventCorrelation;
+  schemaVersion?: "waggle.run_event.v1.1" | string;
 }
 
 export type RunEventType =
@@ -180,15 +241,26 @@ export type RunEventType =
   | "run.context_packed"
   | "run.worker_scheduled"
   | "run.started"
+  | "run.loop.phase_changed"
+  | "message.part.started"
+  | "message.part.delta"
+  | "message.part.completed"
   | "message.delta"
   | "message.completed"
   | "tool.call.started"
+  | "tool.call.input.available"
+  | "tool.call.output.delta"
   | "tool.call.completed"
   | "tool.call.failed"
   | "tool.call.denied"
+  | "permission.decision"
   | "permission.decision.recorded"
+  | "confirmation.required"
+  | "confirmation.resolved"
   | "confirmation.requested"
   | "confirmation.recorded"
+  | "workspace.operation.recorded"
+  | "diff.created"
   | "artifact.created"
   | "business_effect.proposed"
   | "run.succeeded"

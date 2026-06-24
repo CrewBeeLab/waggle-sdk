@@ -91,7 +91,7 @@ export function validateRunEvent(value: unknown): ValidationReport {
   if (!isNonEmptyString(value.type)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_TYPE", "$.type", "RunEvent type must be a non-empty string."));
   if (!isNonEmptyString(value.timestamp)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_TIMESTAMP", "$.timestamp", "RunEvent timestamp must be a non-empty string."));
   if (!isRecord(value.payload)) diagnostics.push(errorDiagnostic("WAGGLE_EVENT_PAYLOAD", "$.payload", "RunEvent payload must be an object."));
-  if (value.visibility !== "product" && value.visibility !== "dev_console" && value.visibility !== "internal") diagnostics.push(errorDiagnostic("WAGGLE_EVENT_VISIBILITY", "$.visibility", "RunEvent visibility must be product, dev_console, or internal."));
+  if (value.visibility !== "user" && value.visibility !== "developer" && value.visibility !== "audit" && value.visibility !== "product" && value.visibility !== "dev_console" && value.visibility !== "internal") diagnostics.push(errorDiagnostic("WAGGLE_EVENT_VISIBILITY", "$.visibility", "RunEvent visibility must be user, developer, audit, product, dev_console, or internal."));
   return reportFromDiagnostics(diagnostics);
 }
 

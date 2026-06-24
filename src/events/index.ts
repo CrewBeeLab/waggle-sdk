@@ -22,6 +22,59 @@ export interface RunEventReducer {
   reset(): RunEventReducerState;
 }
 
+export interface OrderedRunEventQueueOptions {
+  readonly gapTimeoutMs?: number;
+  readonly maxBufferSize?: number;
+  readonly onGap?: (gap: { readonly expected: number; readonly received: number }) => void;
+  readonly onDuplicate?: (event: RunEvent) => void;
+}
+
+export class OrderedRunEventQueue {
+  readonly #options: OrderedRunEventQueueOptions;
+  readonly #buffer = new Map<number, RunEvent>();
+  #lastAppliedSequence: number;
+
+  constructor(options: OrderedRunEventQueueOptions & { readonly fromSequence?: number } = {}) {
+    this.#options = options;
+    this.#lastAppliedSequence = options.fromSequence ?? 0;
+  }
+
+  push(event: RunEvent): RunEvent[] {
+    if (event.sequence <= this.#lastAppliedSequence || this.#buffer.has(event.sequence)) {
+      this.#options.onDuplicate?.(event);
+      return [];
+    }
+    this.#buffer.set(event.sequence, event);
+    if (this.#buffer.size > (this.#options.maxBufferSize ?? 1000)) {
+      const smallest = [...this.#buffer.keys()].sort((left, right) => left - right)[0];
+      if (smallest !== undefined) this.#buffer.delete(smallest);
+    }
+    const ready: RunEvent[] = [];
+    let next = this.#lastAppliedSequence + 1;
+    while (this.#buffer.has(next)) {
+      const found = this.#buffer.get(next);
+      if (found === undefined) break;
+      this.#buffer.delete(next);
+      ready.push(found);
+      this.#lastAppliedSequence = next;
+      next += 1;
+    }
+    if (ready.length === 0 && event.sequence > this.#lastAppliedSequence + 1) {
+      this.#options.onGap?.({ expected: this.#lastAppliedSequence + 1, received: event.sequence });
+    }
+    return ready;
+  }
+
+  getLastAppliedSequence(): number {
+    return this.#lastAppliedSequence;
+  }
+
+  reset(fromSequence = 0): void {
+    this.#buffer.clear();
+    this.#lastAppliedSequence = fromSequence;
+  }
+}
+
 export function createRunEventReducer(initialState: Partial<RunEventReducerState> = {}): RunEventReducer {
   let state: RunEventReducerState = {
     lastSequence: initialState.lastSequence ?? 0,
@@ -74,17 +127,23 @@ export function parseRunEvent(value: unknown): ParsedRunEvent {
     typeof value.type === "string" &&
     typeof value.timestamp === "string" &&
     isJsonObject(value.payload) &&
-    (value.visibility === "product" || value.visibility === "dev_console" || value.visibility === "internal")
+      isRunEventVisibility(value.visibility)
   ) {
     return {
       id: value.id,
+      ...(typeof value.eventId === "string" ? { eventId: value.eventId } : {}),
       runId: value.runId,
       sessionId: value.sessionId,
+      ...(typeof value.projectId === "string" ? { projectId: value.projectId } : {}),
       sequence: value.sequence,
       type: value.type,
       timestamp: value.timestamp,
       payload: value.payload,
       visibility: value.visibility,
+      ...(isRunEventSource(value.source) ? { source: value.source } : {}),
+      ...(isRunEventRedactionLevel(value.redactionLevel) ? { redactionLevel: value.redactionLevel } : {}),
+      ...(isJsonObject(value.correlation) ? { correlation: value.correlation } : {}),
+      ...(typeof value.schemaVersion === "string" ? { schemaVersion: value.schemaVersion } : {}),
     };
   }
   return { type: "unknown", raw: value };
@@ -96,6 +155,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isUnknownEvent(value: ParsedRunEvent): value is RunUnknownEvent {
   return "raw" in value && value.type === "unknown";
+}
+
+function isRunEventVisibility(value: unknown): value is RunEvent["visibility"] {
+  return value === "user" || value === "developer" || value === "audit" || value === "product" || value === "dev_console" || value === "internal";
+}
+
+function isRunEventSource(value: unknown): value is NonNullable<RunEvent["source"]> {
+  return value === "control_plane" || value === "runtime" || value === "model" || value === "tool_proxy" || value === "workspace_guard" || value === "provider" || value === "user" || value === "system";
+}
+
+function isRunEventRedactionLevel(value: unknown): value is NonNullable<RunEvent["redactionLevel"]> {
+  return value === "none" || value === "partial" || value === "full";
 }
 
 function isJsonObject(value: unknown): value is RunEvent["payload"] {

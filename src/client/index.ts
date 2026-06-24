@@ -65,6 +65,7 @@ import type {
   SessionProviderProfile,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
+  ToolCallPublicView,
   ToolDefinition
 } from "../contracts/index.js";
 import { parseRunEvent, type ParsedRunEvent } from "../events/index.js";
@@ -116,7 +117,15 @@ export interface WaggleCompatibilityCheckResult {
 
 export interface RunEventsOptions {
   readonly afterSequence?: number;
+  readonly fromSequence?: number;
+  readonly limit?: number;
+  readonly visibility?: "user" | "developer" | "audit" | "product" | "dev_console" | "internal";
+  readonly includeDeveloperEvents?: boolean;
   readonly includeUnknown?: boolean;
+}
+
+export interface RunEventStreamPathOptions extends RunEventsOptions {
+  readonly eventName?: "typed" | "legacy";
 }
 
 export interface WaggleClient {
@@ -242,11 +251,16 @@ export interface WaggleClient {
     cancel(runId: string, body?: JsonObject): Promise<JsonObject>;
     execute(runId: string, body?: JsonObject): Promise<JsonObject>;
     events(runId: string, options?: RunEventsOptions): AsyncIterable<ParsedRunEvent>;
-    eventStreamPath(runId: string, afterSequence?: number): string;
+    eventStreamPath(runId: string, afterSequenceOrOptions?: number | RunEventStreamPathOptions): string;
     trace(runId: string): Promise<JsonObject>;
     audit(runId: string): Promise<JsonObject>;
     evidence(runId: string): Promise<JsonObject>;
     toolCalls(runId: string): Promise<JsonObject>;
+    toolCall(runId: string, toolCallId: string): Promise<ToolCallPublicView>;
+    toolCallOutput(runId: string, toolCallId: string): Promise<JsonObject>;
+    rawToolOutput(runId: string, toolCallId: string): Promise<JsonObject>;
+    diff(runId: string, diffId: string): Promise<JsonObject>;
+    diffFile(runId: string, diffId: string, path: string): Promise<JsonObject>;
     permissionDecisions(runId: string): Promise<JsonObject>;
     permissions(runId: string): Promise<RunPermissionsResponse>;
     explainPermission(runId: string, request: PermissionExplainRequest): Promise<JsonObject>;
@@ -417,11 +431,16 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       cancel: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/cancel`, body),
       execute: (runId, body) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/execute`, body),
       events: (runId, eventOptions) => listRunEvents(get, runId, eventOptions),
-      eventStreamPath: (runId, afterSequence) => `/waggle/v1/runs/${encode(runId)}/events:stream${afterSequence === undefined ? "" : `?after=${encode(String(afterSequence))}`}`,
+      eventStreamPath: (runId, afterSequenceOrOptions) => `/waggle/v1/runs/${encode(runId)}/events:stream${runEventsQuery(typeof afterSequenceOrOptions === "number" ? { fromSequence: afterSequenceOrOptions } : afterSequenceOrOptions)}`,
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
       evidence: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/evidence`),
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
+      toolCall: (runId, toolCallId) => get<ToolCallPublicView>(`/waggle/v1/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}`),
+      toolCallOutput: (runId, toolCallId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}/output?view=preview`),
+      rawToolOutput: (runId, toolCallId) => get<JsonObject>(`/waggle/v1/dev/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}/raw-output`),
+      diff: (runId, diffId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/diffs/${encode(diffId)}`),
+      diffFile: (runId, diffId, path) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/diffs/${encode(diffId)}/files/${encode(path)}`),
       permissionDecisions: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permission-decisions`),
       permissions: (runId) => get<RunPermissionsResponse>(`/waggle/v1/runs/${encode(runId)}/permissions`),
       explainPermission: (runId, permissionRequest) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permissions/explain`, permissionRequest),
@@ -451,7 +470,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
 }
 
 async function* listRunEvents(get: <TResponse>(path: string) => Promise<TResponse>, runId: string, options: RunEventsOptions = {}): AsyncIterable<ParsedRunEvent> {
-  const response = await get<RunEventsResponse>(`/waggle/v1/runs/${encode(runId)}/events`);
+  const afterSequence = runEventsAfterSequence(options);
+  const response = await get<RunEventsResponse>(`/waggle/v1/runs/${encode(runId)}/events${runEventsQuery(options)}`);
   if (!isRecord(response) || !Array.isArray(response.events)) {
     throw new WaggleValidationError("Waggle run events response must include an events array.", { status: 0, responseBody: response });
   }
@@ -464,7 +484,7 @@ async function* listRunEvents(get: <TResponse>(path: string) => Promise<TRespons
       if (options.includeUnknown !== false) unknownEvents.push(parsed);
       continue;
     }
-    if (parsed.sequence > (options.afterSequence ?? 0)) knownEvents.push(parsed);
+    if (parsed.sequence > afterSequence) knownEvents.push(parsed);
   }
 
   const seenIds = new Set<string>();
@@ -476,6 +496,23 @@ async function* listRunEvents(get: <TResponse>(path: string) => Promise<TRespons
     yield event;
   }
   for (const event of unknownEvents) yield event;
+}
+
+function runEventsAfterSequence(options: RunEventsOptions): number {
+  return Math.max(options.afterSequence ?? 0, options.fromSequence ?? 0);
+}
+
+function runEventsQuery(options: RunEventStreamPathOptions | undefined): string {
+  if (options === undefined) return "";
+  const params = new URLSearchParams();
+  const fromSequence = runEventsAfterSequence(options);
+  if (fromSequence > 0) params.set("fromSequence", String(fromSequence));
+  if (options.limit !== undefined && options.limit > 0) params.set("limit", String(options.limit));
+  if (options.visibility !== undefined) params.set("visibility", options.visibility);
+  if (options.includeDeveloperEvents === true) params.set("includeDeveloperEvents", "true");
+  if (options.eventName !== undefined) params.set("eventName", options.eventName);
+  const query = params.toString();
+  return query.length === 0 ? "" : `?${query}`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

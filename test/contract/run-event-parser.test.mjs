@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createRunEventReducer, parseRunEvent } from "../../dist/events/index.js";
+import { createRunEventReducer, OrderedRunEventQueue, parseRunEvent } from "../../dist/events/index.js";
 import { schemaRegistry } from "../../dist/schemas/index.js";
 
 test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
@@ -51,6 +51,26 @@ test("RunEvent parser accepts the public event envelope", () => {
   assert.deepEqual(parseRunEvent(event), event);
 });
 
+test("RunEvent parser accepts v1.1 correlation and user visibility fields", () => {
+  const event = {
+    id: "evt_1",
+    eventId: "evt_1",
+    runId: "run_1",
+    sessionId: "session_1",
+    projectId: "project_1",
+    sequence: 1,
+    type: "tool.call.started",
+    timestamp: "2026-05-31T00:00:00.000Z",
+    source: "tool_proxy",
+    visibility: "user",
+    redactionLevel: "partial",
+    correlation: { toolCallId: "tool_1" },
+    payload: { toolCallId: "tool_1" },
+    schemaVersion: "waggle.run_event.v1.1",
+  };
+  assert.deepEqual(parseRunEvent(event), event);
+});
+
 test("RunEvent reducer deduplicates by sequence and preserves unknown events", () => {
   const reducer = createRunEventReducer();
   const first = {
@@ -70,4 +90,16 @@ test("RunEvent reducer deduplicates by sequence and preserves unknown events", (
   assert.equal(finalState.events.length, 2);
   assert.equal(finalState.unknownEvents.length, 1);
   assert.equal(finalState.completed, true);
+});
+
+test("OrderedRunEventQueue reorders events and reports gaps", () => {
+  const gaps = [];
+  const queue = new OrderedRunEventQueue({ onGap: (gap) => gaps.push(gap) });
+  const second = { id: "evt_2", runId: "run_1", sessionId: "session_1", sequence: 2, type: "message.part.delta", timestamp: "2026-05-31T00:00:00.010Z", payload: {}, visibility: "user" };
+  const first = { ...second, id: "evt_1", sequence: 1 };
+  assert.deepEqual(queue.push(second), []);
+  assert.deepEqual(gaps, [{ expected: 1, received: 2 }]);
+  assert.deepEqual(queue.push(first).map((event) => event.sequence), [1, 2]);
+  assert.equal(queue.getLastAppliedSequence(), 2);
+  assert.deepEqual(queue.push(second), []);
 });

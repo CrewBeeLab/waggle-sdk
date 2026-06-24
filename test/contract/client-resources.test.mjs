@@ -39,6 +39,8 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/evidence"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/tool-calls/{toolCallId}"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/diffs/{diffId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/archive"));
   assert.ok(routeKeys.has("GET /waggle/v1/confirmations/{confirmationId}"));
   assert.ok(routeKeys.has("PATCH /waggle/v1/product-integrations/{productId}"));
@@ -206,6 +208,13 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.runs.runModelSurface("run_1");
   await client.runs.runModelSurfaceExplain("run_1");
   await client.runs.evidence("run_1");
+  client.runs.eventStreamPath("run_1", { fromSequence: 7, eventName: "typed", visibility: "developer" });
+  await client.runs.toolCalls("run_1");
+  await client.runs.toolCall("run_1", "tool_1");
+  await client.runs.toolCallOutput("run_1", "tool_1");
+  await client.runs.rawToolOutput("run_1", "tool_1");
+  await client.runs.diff("run_1", "diff_1");
+  await client.runs.diffFile("run_1", "diff_1", "src/a.ts");
   await client.runs.execute("run_1", { workerId: "worker_1" });
   await client.runs.confirm("run_1", { proposalId: "proposal_1", decision: "confirmed", confirmedBy: "user_1" });
   await client.confirmations.get("proposal_1");
@@ -269,6 +278,12 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/runs/run_1/run-model-surface",
     "GET /waggle/v1/runs/run_1/run-model-surface/explain",
     "GET /waggle/v1/runs/run_1/evidence",
+    "GET /waggle/v1/runs/run_1/tool-calls",
+    "GET /waggle/v1/runs/run_1/tool-calls/tool_1",
+    "GET /waggle/v1/runs/run_1/tool-calls/tool_1/output",
+    "GET /waggle/v1/dev/runs/run_1/tool-calls/tool_1/raw-output",
+    "GET /waggle/v1/runs/run_1/diffs/diff_1",
+    "GET /waggle/v1/runs/run_1/diffs/diff_1/files/src%2Fa.ts",
     "POST /waggle/v1/runs/run_1/execute",
     "POST /waggle/v1/runs/run_1/confirm",
     "GET /waggle/v1/confirmations/proposal_1",
@@ -286,6 +301,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   assert.equal(sessionRunBody.agentId, "default");
   assert.deepEqual(sessionRunBody.model, { providerId: "zai", model: "glm-5.1", credentialRef: { kind: "env", ref: "ZAI_API_KEY" } });
   assert.equal("apiKey" in sessionRunBody.model, false);
+  assert.equal(client.runs.eventStreamPath("run_1", { fromSequence: 7, eventName: "typed", visibility: "developer" }), "/waggle/v1/runs/run_1/events:stream?fromSequence=7&visibility=developer&eventName=typed");
 });
 
 test("SDK runs.events exposes an AsyncIterable over canonical RunEvent envelopes", async () => {
@@ -328,6 +344,21 @@ test("SDK runs.events supports afterSequence resume filtering", async () => {
   for await (const event of client.runs.events("run_1", { afterSequence: 1 })) events.push(event);
 
   assert.deepEqual(events.map((event) => event.sequence), [2, 3]);
+});
+
+test("SDK runs.events sends timeline replay filter options", async () => {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    return jsonResponse({ events: [runEvent({ id: "evt_8", sequence: 8, type: "tool.call.completed", visibility: "developer" })] }, 200);
+  };
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+
+  const events = [];
+  for await (const event of client.runs.events("run_1", { fromSequence: 7, limit: 20, includeDeveloperEvents: true })) events.push(event);
+
+  assert.deepEqual(events.map((event) => event.sequence), [8]);
+  assert.equal(new URL(calls[0].url).search, "?fromSequence=7&limit=20&includeDeveloperEvents=true");
 });
 
 test("SDK transport maps API status and protocol errors to typed errors", async () => {

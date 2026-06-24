@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { createTimelineState, reduceTimelineEvent, AssistantTextStreamBuffer, buildToolSegmentView, createRunLoopStripState, reduceRunLoopStripEvent, createRunTimelineController } from "../../dist/view/index.js";
+
+test("TimelineReducer builds interleaved assistant/tool timeline from RunEvent", () => {
+  const events = [
+    event(1, "message.part.started", { messageId: "msg_1", messagePartId: "part_1" }, { messagePartId: "part_1" }),
+    event(2, "message.part.delta", { messagePartId: "part_1", delta: "Reading " }, { messagePartId: "part_1" }),
+    event(3, "message.part.completed", { messagePartId: "part_1", finalText: "Reading files." }, { messagePartId: "part_1" }),
+    event(4, "tool.call.started", { toolCallId: "tool_1", toolName: "workspace.read", publicView: toolView("tool_1", "running") }, { toolCallId: "tool_1" }),
+    event(5, "tool.call.completed", { toolCallId: "tool_1", publicView: toolView("tool_1", "succeeded") }, { toolCallId: "tool_1" }),
+    event(6, "message.part.delta", { messagePartId: "part_2", delta: "Done." }, { messagePartId: "part_2" }),
+  ];
+  const state = events.reduce(reduceTimelineEvent, createTimelineState("run_1", "session_1"));
+
+  assert.deepEqual(state.orderedSegmentIds, ["part_1", "tool:tool_1", "part_2"]);
+  assert.equal(state.segmentsById.part_1.kind, "assistant_text");
+  assert.equal(state.segmentsById.part_1.text, "Reading files.");
+  assert.equal(state.segmentsById["tool:tool_1"].kind, "tool_call");
+  assert.equal(state.segmentsById["tool:tool_1"].publicView.title, "Read file · src/index.ts");
+});
+
+test("TimelineReducer links diff and approval segments", () => {
+  const events = [
+    event(1, "tool.call.completed", { toolCallId: "tool_patch", publicView: { ...toolView("tool_patch", "succeeded"), diffRef: { diffId: "diff_tool_patch" } } }, { toolCallId: "tool_patch" }),
+    event(2, "diff.created", { diffId: "diff_tool_patch", toolCallId: "tool_patch", changedFiles: [{ path: "src/a.ts", status: "modified" }], diffSummary: "1 file changed" }, { toolCallId: "tool_patch", diffId: "diff_tool_patch" }),
+    event(3, "confirmation.required", { confirmationId: "conf_1", title: "Review diff", reason: "File modification", diffRef: { diffId: "diff_tool_patch" } }, { toolCallId: "tool_patch", confirmationId: "conf_1", diffId: "diff_tool_patch" }),
+  ];
+  const state = events.reduce(reduceTimelineEvent, createTimelineState("run_1"));
+
+  assert.deepEqual(state.orderedSegmentIds, ["tool:tool_patch", "diff:diff_tool_patch", "approval:conf_1"]);
+  assert.equal(state.segmentsById["diff:diff_tool_patch"].summary, "1 file changed");
+  assert.equal(state.segmentsById["approval:conf_1"].toolCallId, "tool_patch");
+});
+
+test("AssistantTextStreamBuffer batches short CJK deltas", () => {
+  const buffer = new AssistantTextStreamBuffer({ minCharsCjk: 4, maxDelayMs: 1000 });
+  buffer.append("你");
+  buffer.append("好");
+  assert.equal(buffer.shouldFlush(10), false);
+  buffer.append("世界");
+  assert.equal(buffer.shouldFlush(11), true);
+  assert.equal(buffer.flush(11), "你好世界");
+  assert.equal(buffer.complete("你好世界。"), "你好世界。");
+});
+
+test("buildToolSegmentView hides toolName in product mode", () => {
+  const view = buildToolSegmentView({ ...toolView("tool_1", "succeeded"), developerRefs: { traceRef: "trace_1" } }, { productMode: true });
+  assert.equal("toolName" in view, false);
+  assert.equal("developerRefs" in view, false);
+});
+
+test("RunLoopStrip reducer summarizes current run phase", () => {
+  const events = [
+    event(1, "run.started", {}),
+    event(2, "tool.call.started", { toolCallId: "tool_1", publicView: toolView("tool_1", "running") }, { toolCallId: "tool_1" }),
+    event(3, "confirmation.required", { confirmationId: "conf_1", title: "Review diff" }, { confirmationId: "conf_1" }),
+    event(4, "diff.created", { diffId: "diff_1", changedFiles: [{ path: "src/a.ts", status: "modified" }], diffSummary: "1 file changed" }, { diffId: "diff_1" }),
+    event(5, "run.succeeded", {})
+  ];
+  const state = events.reduce(reduceRunLoopStripEvent, createRunLoopStripState());
+
+  assert.equal(state.phase, "done");
+  assert.equal(state.label, "Done");
+  assert.deepEqual(state.stats, { toolsUsed: 1, filesChanged: 1, approvalsPending: 1 });
+});
+
+test("TimelineController orders streamed events before reducing and supports selection", async () => {
+  const streamed = [
+    event(2, "message.part.completed", { messagePartId: "part_1", finalText: "Hello." }, { messagePartId: "part_1" }),
+    event(1, "message.part.delta", { messagePartId: "part_1", delta: "Hel" }, { messagePartId: "part_1" }),
+    event(3, "tool.call.completed", { toolCallId: "tool_1", publicView: toolView("tool_1", "succeeded") }, { toolCallId: "tool_1" })
+  ];
+  const client = { runs: { events: async function* () { for (const item of streamed) yield item; } } };
+  const controller = createRunTimelineController({ client, runId: "run_1" });
+  let notifications = 0;
+  const unsubscribe = controller.subscribe(() => { notifications += 1; });
+  await controller.start();
+  controller.selectSegment("tool:tool_1");
+  unsubscribe();
+
+  const state = controller.getState();
+  assert.deepEqual(state.orderedSegmentIds, ["part_1", "tool:tool_1"]);
+  assert.equal(state.segmentsById.part_1.text, "Hello.");
+  assert.equal(state.selectedSegmentId, "tool:tool_1");
+  assert.ok(notifications >= 2);
+});
+
+function event(sequence, type, payload, correlation = {}) {
+  return { id: `evt_${sequence}`, runId: "run_1", sessionId: "session_1", sequence, type, timestamp: `2026-06-05T00:00:00.${String(sequence).padStart(3, "0")}Z`, payload, visibility: "user", correlation, schemaVersion: "waggle.run_event.v1.1" };
+}
+
+function toolView(toolCallId, status) {
+  return { toolCallId, toolName: "workspace.read", displayName: "Read file", title: "Read file · src/index.ts", summary: "Read src/index.ts", target: "src/index.ts", status, effect: "read", riskLevel: "low", inputPreview: { kind: "file", path: "src/index.ts" } };
+}

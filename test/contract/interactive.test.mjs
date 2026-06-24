@@ -63,7 +63,7 @@ test("SDK interactive layer creates local projects and falls back to polling aft
 
   assert.ok(calls.includes("POST /waggle/v1/projects"));
   assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events:stream"));
-  assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events"));
+  assert.ok(calls.includes("GET /waggle/v1/runs/run_2/events?fromSequence=1"));
   assert.equal(states.at(-1)?.completed, true);
   assert.equal(states.at(-1)?.lastSequence, 2);
 });
