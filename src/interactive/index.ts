@@ -171,7 +171,7 @@ function isPendingConfirmation(confirmation: JsonObject): boolean {
 }
 
 function displayNameFromFilesystem(filesystem: CreateProjectRequest["filesystem"]): string | undefined {
-  if (filesystem?.driver === "host_local" && filesystem.rootRef !== undefined) {
+  if ((filesystem?.driver === "process_local" || filesystem?.driver === "host_local") && filesystem.rootRef !== undefined) {
     const normalized = filesystem.rootRef.replace(/[\\/]+$/, "");
     const last = normalized.split(/[\\/]+/).filter((part) => part.length > 0).at(-1);
     return last === undefined || last.length === 0 ? undefined : last;

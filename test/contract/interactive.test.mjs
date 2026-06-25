@@ -55,7 +55,7 @@ test("SDK interactive layer creates local projects and falls back to polling aft
   };
   const client = createWaggleInteractiveClient({ apiBaseUrl: "https://waggle.test", fetchForTesting });
 
-  const project = await client.resolveProject({ templateId: "desktop-default", filesystem: { driver: "host_local", rootRef: "/repo", accessMode: "staged_write" } });
+  const project = await client.resolveProject({ templateId: "desktop-default", filesystem: { driver: "process_local", placement: "desktop_local", rootRef: "/repo", accessMode: "staged_write", shellMode: "ask" } });
   assert.equal(project.projectId, "prj_1");
 
   const states = [];

@@ -494,7 +494,10 @@ export type ToolEffect = "read" | "propose" | "draft" | "event" | "write" | "des
 export type RiskLevel = "low" | "medium" | "high" | "critical" | "system";
 export type ProjectStatus = "active" | "archived" | "deleted";
 export type ProjectTemplateId = "desktop-default" | "product-provider-default" | string;
-export type FileSystemBindingDriver = "host_local" | "sandbox_virtual";
+export type FileSystemAdapterKind = "process_local" | "managed_workspace";
+export type LegacyFileSystemBindingDriver = "host_local" | "sandbox_virtual";
+export type FileSystemBindingDriver = FileSystemAdapterKind | LegacyFileSystemBindingDriver;
+export type WorkspacePlacement = "desktop_local" | "docker_managed" | "server_managed" | "docker_bind_mount";
 
 export interface ProjectExternalRef {
   provider: string;
@@ -505,8 +508,12 @@ export interface ProjectExternalRef {
 
 export interface ProjectFileSystemConfig {
   driver: FileSystemBindingDriver;
+  placement?: WorkspacePlacement;
   rootRef?: string;
+  displayPath?: string;
+  containerPath?: string;
   accessMode?: "read_only" | "staged_write" | "read_write";
+  shellMode?: "deny" | "ask" | "allow";
 }
 
 export interface ProjectMetadata {
@@ -521,10 +528,14 @@ export interface FileSystemBinding {
   projectId: string;
   capabilityProviderId: "waggle.filesystem";
   driver: FileSystemBindingDriver;
+  placement?: WorkspacePlacement;
   rootRef?: string;
+  displayPath?: string;
+  containerPath?: string;
   canonicalRoot?: string;
   stateRootRef: string;
   accessMode: "read_only" | "staged_write" | "read_write";
+  shellMode?: "deny" | "ask" | "allow";
   secretPolicyRef: string;
   retentionPolicyRef: string;
   status: "active" | "disabled";

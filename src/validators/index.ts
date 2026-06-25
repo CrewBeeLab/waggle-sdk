@@ -121,7 +121,7 @@ export function validateCreateProjectRequest(value: unknown): ValidationReport {
   if (!isNonEmptyString(record.displayName)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_DISPLAY_NAME", "$.displayName", "Project creation requires displayName."));
   if ("kind" in record || "source" in record || "projectType" in record || "workspace" in record) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_TYPELESS", "$", "Project creation must not send kind, source, projectType, or workspace source fields."));
   if ("workspaceId" in record || "defaultWorkspaceId" in record || "workspaceViewId" in record) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_INTERNAL_WORKSPACE_ID", "$", "Ordinary SDK project creation must not send internal Workspace identifiers."));
-  if (record.filesystem !== undefined && !isProjectFilesystem(asRecord(record.filesystem))) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_FILESYSTEM", "$.filesystem", "Project filesystem must be host_local with rootRef or sandbox_virtual."));
+  if (record.filesystem !== undefined && !isProjectFilesystem(asRecord(record.filesystem))) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_FILESYSTEM", "$.filesystem", "Project filesystem must be process_local with rootRef or managed_workspace. Legacy host_local/sandbox_virtual are accepted for compatibility."));
   if (record.externalRef !== undefined && !isNonEmptyString(record.externalRef)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_EXTERNAL_REF", "$.externalRef", "Project externalRef must be a non-empty string when provided."));
   const external = asRecord(record.external);
   if (record.external !== undefined && !isRecord(record.external)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_EXTERNAL", "$.external", "Project external metadata must be an object."));
@@ -270,8 +270,8 @@ function requiresIdempotency(effect: string): boolean {
 }
 
 function isProjectFilesystem(value: Record<string, unknown>): boolean {
-  if (value.driver === "sandbox_virtual") return true;
-  if (value.driver === "host_local") return isNonEmptyString(value.rootRef);
+  if (value.driver === "managed_workspace" || value.driver === "sandbox_virtual") return true;
+  if (value.driver === "process_local" || value.driver === "host_local") return isNonEmptyString(value.rootRef);
   return false;
 }
 

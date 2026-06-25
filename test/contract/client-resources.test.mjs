@@ -152,7 +152,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.traces.get("run_1");
   await client.audits.get("run_1");
   await client.projects.list();
-  await client.projects.create({ displayName: "Sample Project", templateId: "desktop-default", filesystem: { driver: "host_local", rootRef: "/repo", accessMode: "staged_write" } });
+  await client.projects.create({ displayName: "Sample Project", templateId: "desktop-default", filesystem: { driver: "process_local", placement: "desktop_local", rootRef: "/repo", accessMode: "staged_write", shellMode: "ask" } });
   await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, templateId: "product-provider-default" });
   await client.projects.get("project_sample_1");
   await client.projects.patch("project_sample_1", { displayName: "Patched Project" });

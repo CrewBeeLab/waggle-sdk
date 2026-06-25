@@ -23,5 +23,13 @@ export function createCapabilityBinding(input: CreateProjectCapabilityBindingReq
 }
 
 function filesystemConfigJson(filesystem: ProjectFileSystemConfig): JsonObject {
-  return { driver: filesystem.driver, ...(filesystem.rootRef === undefined ? {} : { rootRef: filesystem.rootRef }), ...(filesystem.accessMode === undefined ? {} : { accessMode: filesystem.accessMode }) };
+  return {
+    driver: filesystem.driver,
+    ...(filesystem.placement === undefined ? {} : { placement: filesystem.placement }),
+    ...(filesystem.rootRef === undefined ? {} : { rootRef: filesystem.rootRef }),
+    ...(filesystem.displayPath === undefined ? {} : { displayPath: filesystem.displayPath }),
+    ...(filesystem.containerPath === undefined ? {} : { containerPath: filesystem.containerPath }),
+    ...(filesystem.accessMode === undefined ? {} : { accessMode: filesystem.accessMode }),
+    ...(filesystem.shellMode === undefined ? {} : { shellMode: filesystem.shellMode })
+  };
 }

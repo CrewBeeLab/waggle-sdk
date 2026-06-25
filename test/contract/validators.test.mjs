@@ -40,6 +40,7 @@ test("Project-first run validator blocks internal Workspace identifiers", () => 
 });
 
 test("Project validator accepts typeless filesystem config and rejects Project type/source fields", () => {
+  assert.equal(validateCreateProjectRequest({ displayName: "repo", templateId: "desktop-default", filesystem: { driver: "process_local", placement: "desktop_local", rootRef: "/repo" } }).ok, true);
   assert.equal(validateCreateProjectRequest({ displayName: "repo", templateId: "desktop-default", filesystem: { driver: "host_local", rootRef: "/repo" } }).ok, true);
   const typeReport = validateCreateProjectRequest({ displayName: "repo", kind: "coding_project", source: { type: "local_fs", rootPath: "/repo" } });
   assert.equal(typeReport.ok, false);
