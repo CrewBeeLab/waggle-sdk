@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { createRunEventReducer, OrderedRunEventQueue, parseRunEvent } from "../../dist/events/index.js";
+import { createRunEventClient, createRunEventReducer, OrderedRunEventQueue, parseRunEvent } from "../../dist/events/index.js";
 import { schemaRegistry } from "../../dist/schemas/index.js";
 
 test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
@@ -102,4 +102,38 @@ test("OrderedRunEventQueue reorders events and reports gaps", () => {
   assert.deepEqual(queue.push(first).map((event) => event.sequence), [1, 2]);
   assert.equal(queue.getLastAppliedSequence(), 2);
   assert.deepEqual(queue.push(second), []);
+});
+
+test("RunEventClient streams typed SSE frames with Last-Event-ID resume", async () => {
+  const calls = [];
+  const source = {
+    runs: {
+      events: async function* () {},
+      eventStreamPath(runId, options) {
+        return `/waggle/v1/runs/${runId}/events:stream?fromSequence=${options.fromSequence}&eventName=${options.eventName}`;
+      }
+    }
+  };
+  const client = createRunEventClient({
+    source,
+    apiBaseUrl: "http://127.0.0.1:8787",
+    fetch: async (url, init) => {
+      calls.push({ url, lastEventId: init.headers.get("last-event-id") });
+      return new Response([
+        "id: 8\n",
+        "event: message.part.delta\n",
+        "data: {\"id\":\"evt_8\",\"runId\":\"run_1\",\"sessionId\":\"session_1\",\"sequence\":8,\"type\":\"message.part.delta\",\"timestamp\":\"2026-06-05T00:00:00.000Z\",\"payload\":{\"messagePartId\":\"part_1\",\"delta\":\"hi\"},\"visibility\":\"user\"}\n\n",
+        "id: 9\n",
+        "event: run.succeeded\n",
+        "data: {\"id\":\"evt_9\",\"runId\":\"run_1\",\"sessionId\":\"session_1\",\"sequence\":9,\"type\":\"run.succeeded\",\"timestamp\":\"2026-06-05T00:00:01.000Z\",\"payload\":{},\"visibility\":\"user\"}\n\n"
+      ].join(""), { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+  });
+
+  const events = [];
+  for await (const event of client.streamRunEvents("run_1", { fromSequence: 7 })) events.push(event);
+
+  assert.equal(calls[0].lastEventId, "7");
+  assert.equal(new URL(calls[0].url).search, "?fromSequence=7&eventName=typed");
+  assert.deepEqual(events.map((event) => event.sequence), [8, 9]);
 });

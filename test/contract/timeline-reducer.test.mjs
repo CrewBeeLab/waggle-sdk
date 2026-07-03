@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { createTimelineState, reduceTimelineEvent, AssistantTextStreamBuffer, buildToolSegmentView, createRunLoopStripState, reduceRunLoopStripEvent, createRunTimelineController } from "../../dist/view/index.js";
+import { expectInterleavedOrder, expectNoDuplicateSegments, expectStreamingFlushBudget, expectTimelineSegments, runTimelineFixture } from "../../dist/testing/index.js";
 
 test("TimelineReducer builds interleaved assistant/tool timeline from RunEvent", () => {
   const events = [
@@ -85,6 +86,25 @@ test("TimelineController orders streamed events before reducing and supports sel
   assert.equal(state.segmentsById.part_1.text, "Hello.");
   assert.equal(state.selectedSegmentId, "tool:tool_1");
   assert.ok(notifications >= 2);
+});
+
+test("SDK testing fixtures cover P0 timeline scenarios", () => {
+  const interleaved = expectTimelineSegments(runTimelineFixture("interleaved-text-tool-text-tool"));
+  expectNoDuplicateSegments(interleaved.state);
+  expectInterleavedOrder(interleaved.state, ["part_1", "tool:tool_read", "part_2", "tool:tool_search"]);
+
+  const patch = expectTimelineSegments(runTimelineFixture("workspace-patch-approval-diff"));
+  expectInterleavedOrder(patch.state, ["tool:tool_patch", "diff:diff_patch", "approval:conf_patch"]);
+
+  const shell = expectTimelineSegments(runTimelineFixture("shell-command-output"));
+  assert.deepEqual(shell.toMatchSnapshot(), ["tool_call:succeeded:$ npm test · exit 0"]);
+
+  const flushes = expectStreamingFlushBudget({
+    deltas: runTimelineFixture("long-cjk-stream").filter((event) => event.type === "message.part.delta").map((event) => event.payload.delta),
+    options: { minCharsCjk: 8, maxDelayMs: 1000 },
+    maxFlushes: 4
+  });
+  assert.ok(flushes.length > 0);
 });
 
 function event(sequence, type, payload, correlation = {}) {

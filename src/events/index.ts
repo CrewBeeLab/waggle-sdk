@@ -29,6 +29,32 @@ export interface OrderedRunEventQueueOptions {
   readonly onDuplicate?: (event: RunEvent) => void;
 }
 
+export interface RunEventClient {
+  streamRunEvents(runId: string, options?: {
+    readonly fromSequence?: number;
+    readonly signal?: AbortSignal;
+    readonly pollingFallback?: boolean;
+  }): AsyncIterable<RunEvent>;
+
+  listRunEvents(runId: string, options?: {
+    readonly fromSequence?: number;
+    readonly limit?: number;
+  }): Promise<readonly RunEvent[]>;
+}
+
+export interface CreateRunEventClientInput {
+  readonly source: {
+    readonly runs: {
+      events(runId: string, options?: { readonly fromSequence?: number; readonly limit?: number; readonly includeUnknown?: boolean }): AsyncIterable<ParsedRunEvent>;
+      eventStreamPath?(runId: string, options?: { readonly fromSequence?: number; readonly eventName?: "typed" | "legacy" }): string;
+    };
+  };
+  readonly apiBaseUrl?: string;
+  readonly fetch?: typeof globalThis.fetch;
+  readonly auth?: { readonly type: "bearer"; readonly token: string } | { readonly type: "none" };
+  readonly pollingIntervalMs?: number;
+}
+
 export class OrderedRunEventQueue {
   readonly #options: OrderedRunEventQueueOptions;
   readonly #buffer = new Map<number, RunEvent>();
@@ -73,6 +99,27 @@ export class OrderedRunEventQueue {
     this.#buffer.clear();
     this.#lastAppliedSequence = fromSequence;
   }
+}
+
+export function createRunEventClient(input: CreateRunEventClientInput): RunEventClient {
+  const pollingIntervalMs = input.pollingIntervalMs ?? 750;
+  return {
+    async listRunEvents(runId, options) {
+      const events: RunEvent[] = [];
+      const listOptions = {
+        ...(options?.fromSequence === undefined ? {} : { fromSequence: options.fromSequence }),
+        ...(options?.limit === undefined ? {} : { limit: options.limit }),
+        includeUnknown: false
+      };
+      for await (const parsed of input.source.runs.events(runId, listOptions)) {
+        if (!isUnknownEvent(parsed)) events.push(parsed);
+      }
+      return events;
+    },
+    streamRunEvents(runId, options) {
+      return streamRunEvents({ ...input, runId, fromSequence: options?.fromSequence, signal: options?.signal, pollingFallback: options?.pollingFallback ?? true, pollingIntervalMs });
+    }
+  };
 }
 
 export function createRunEventReducer(initialState: Partial<RunEventReducerState> = {}): RunEventReducer {
@@ -147,6 +194,109 @@ export function parseRunEvent(value: unknown): ParsedRunEvent {
     };
   }
   return { type: "unknown", raw: value };
+}
+
+async function* streamRunEvents(input: CreateRunEventClientInput & { readonly runId: string; readonly fromSequence: number | undefined; readonly signal: AbortSignal | undefined; readonly pollingFallback: boolean; readonly pollingIntervalMs: number }): AsyncIterable<RunEvent> {
+  const queue = new OrderedRunEventQueue(input.fromSequence === undefined ? {} : { fromSequence: input.fromSequence });
+  let lastSequence = input.fromSequence ?? 0;
+  if (input.fetch !== undefined && input.apiBaseUrl !== undefined && input.source.runs.eventStreamPath !== undefined) {
+    try {
+      for await (const event of streamRunEventsSse(input, lastSequence)) {
+        for (const ready of queue.push(event)) {
+          lastSequence = ready.sequence;
+          yield ready;
+          if (isTerminalRunEvent(ready)) return;
+        }
+      }
+      lastSequence = queue.getLastAppliedSequence();
+      if (input.signal?.aborted === true || input.pollingFallback === false) return;
+    } catch (error) {
+      if (input.signal?.aborted === true || input.pollingFallback === false) throw error;
+    }
+  }
+
+  yield* pollRunEvents({ source: input.source, runId: input.runId, fromSequence: lastSequence, pollingIntervalMs: input.pollingIntervalMs, signal: input.signal });
+}
+
+async function* streamRunEventsSse(input: CreateRunEventClientInput & { readonly runId: string; readonly signal: AbortSignal | undefined }, fromSequence: number): AsyncIterable<RunEvent> {
+  const fetchImpl = input.fetch;
+  const eventStreamPath = input.source.runs.eventStreamPath;
+  if (fetchImpl === undefined || input.apiBaseUrl === undefined || eventStreamPath === undefined) return;
+  const headers = new Headers();
+  headers.set("accept", "text/event-stream");
+  if (fromSequence > 0) headers.set("last-event-id", String(fromSequence));
+  if (input.auth?.type === "bearer") headers.set("authorization", `Bearer ${input.auth.token}`);
+  const response = await fetchImpl(`${input.apiBaseUrl.replace(/\/$/, "")}${eventStreamPath(input.runId, { fromSequence, eventName: "typed" })}`, { method: "GET", headers, ...(input.signal === undefined ? {} : { signal: input.signal }) });
+  if (!response.ok || response.body === null) throw new Error(`Waggle run event stream failed: ${response.status}`);
+  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = "";
+  while (input.signal?.aborted !== true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    buffer += chunk.value;
+    let separatorIndex = buffer.indexOf("\n\n");
+    while (separatorIndex >= 0) {
+      const frame = buffer.slice(0, separatorIndex);
+      buffer = buffer.slice(separatorIndex + 2);
+      const event = parseSseRunEvent(frame);
+      if (event !== undefined) yield event;
+      separatorIndex = buffer.indexOf("\n\n");
+    }
+  }
+}
+
+async function* pollRunEvents(input: { readonly source: CreateRunEventClientInput["source"]; readonly runId: string; readonly fromSequence: number; readonly pollingIntervalMs: number; readonly signal: AbortSignal | undefined }): AsyncIterable<RunEvent> {
+  let after = input.fromSequence;
+  let terminal = false;
+  while (!terminal && input.signal?.aborted !== true) {
+    let emitted = false;
+    for await (const parsed of input.source.runs.events(input.runId, { fromSequence: after, includeUnknown: false })) {
+      if (isUnknownEvent(parsed)) continue;
+      if (parsed.sequence <= after) continue;
+      after = parsed.sequence;
+      emitted = true;
+      terminal = terminal || isTerminalRunEvent(parsed);
+      yield parsed;
+    }
+    if (terminal || input.signal?.aborted) return;
+    if (!emitted) await delay(input.pollingIntervalMs, input.signal);
+  }
+}
+
+function parseSseRunEvent(frame: string): RunEvent | undefined {
+  const lines = frame.split(/\r?\n/);
+  const eventName = lines.find((line) => line.startsWith("event: "))?.slice("event: ".length);
+  if (eventName === "run.heartbeat") return undefined;
+  const data = lines.filter((line) => line.startsWith("data: ")).map((line) => line.slice("data: ".length)).join("\n");
+  if (data.length === 0) return undefined;
+  const parsed = parseRunEvent(JSON.parse(data) as unknown);
+  if (isUnknownEvent(parsed)) return undefined;
+  if (eventName !== undefined && eventName !== "run.event" && eventName !== parsed.type) {
+    throw new Error(`Waggle SSE event name mismatch: event=${eventName} data.type=${parsed.type}`);
+  }
+  const id = lines.find((line) => line.startsWith("id: "))?.slice("id: ".length);
+  if (id !== undefined) {
+    const sequence = Number.parseInt(id, 10);
+    if (Number.isFinite(sequence) && sequence !== parsed.sequence) {
+      throw new Error(`Waggle SSE id mismatch: id=${id} data.sequence=${parsed.sequence}`);
+    }
+  }
+  return parsed;
+}
+
+function isTerminalRunEvent(event: RunEvent): boolean {
+  return event.type === "run.succeeded" || event.type === "run.failed" || event.type === "run.cancelled" || event.type === "run.expired" || event.type === "run.completed";
+}
+
+async function delay(milliseconds: number, signal: AbortSignal | undefined): Promise<void> {
+  if (milliseconds <= 0 || signal?.aborted === true) return;
+  await new Promise<void>((resolve) => {
+    const timeout = globalThis.setTimeout(resolve, milliseconds);
+    signal?.addEventListener("abort", () => {
+      globalThis.clearTimeout(timeout);
+      resolve();
+    }, { once: true });
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
