@@ -36,6 +36,8 @@ export const waggleClientResourceRoutes = [
   { method: "PATCH", path: "/waggle/v1/projects/{projectId}/capabilities/{bindingId}", resource: "projects.patchCapability" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/capabilities/{bindingId}/disable", resource: "projects.disableCapability" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/filesystem", resource: "projects.filesystem" },
+  { method: "GET", path: "/waggle/v1/projects/{projectId}/files", resource: "projects.files" },
+  { method: "GET", path: "/waggle/v1/projects/{projectId}/files/content", resource: "projects.fileContent" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/filesystem/bind", resource: "projects.bindFilesystem" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/filesystem/verify", resource: "projects.verifyFilesystem" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/agent-packages", resource: "projects.agentPackages" },

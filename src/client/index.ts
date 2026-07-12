@@ -41,6 +41,10 @@ import type {
   ProviderInstallationsResponse,
   ProviderToolsResponse,
   ProjectArtifactsResponse,
+  ProjectFileContentOptions,
+  ProjectFileContentResponse,
+  ProjectFilesOptions,
+  ProjectFilesResponse,
   ProjectCapabilityBindingResponse,
   ProjectCapabilityBindingsResponse,
   ProjectFilesystemResponse,
@@ -160,6 +164,8 @@ export interface WaggleClient {
     patchCapability(projectId: string, bindingId: string, request: PatchProjectCapabilityBindingRequest): Promise<ProjectCapabilityBindingResponse>;
     disableCapability(projectId: string, bindingId: string): Promise<ProjectCapabilityBindingResponse>;
     filesystem(projectId: string): Promise<ProjectFilesystemResponse>;
+    files(projectId: string, options: ProjectFilesOptions): Promise<ProjectFilesResponse>;
+    fileContent(projectId: string, options: ProjectFileContentOptions): Promise<ProjectFileContentResponse>;
     bindFilesystem(projectId: string, request: CreateProjectRequest["filesystem"]): Promise<ProjectFilesystemVerificationResponse>;
     verifyFilesystem(projectId: string, request?: CreateProjectRequest["filesystem"]): Promise<ProjectFilesystemVerificationResponse>;
     agentPackages(projectId: string): Promise<JsonObject>;
@@ -378,6 +384,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       patchCapability: (projectId, bindingId, capabilityPatch) => patch<ProjectCapabilityBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/capabilities/${encode(bindingId)}`, capabilityPatch),
       disableCapability: (projectId, bindingId) => post<ProjectCapabilityBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/capabilities/${encode(bindingId)}/disable`),
       filesystem: (projectId) => get<ProjectFilesystemResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem`),
+      files: (projectId, options) => get<ProjectFilesResponse>(`/waggle/v1/projects/${encode(projectId)}/files${projectFilesQuery(options)}`),
+      fileContent: (projectId, options) => get<ProjectFileContentResponse>(`/waggle/v1/projects/${encode(projectId)}/files/content${projectFileContentQuery(options)}`),
       bindFilesystem: (projectId, filesystemRequest) => post<ProjectFilesystemVerificationResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem/bind`, filesystemRequest),
       verifyFilesystem: (projectId, filesystemRequest) => post<ProjectFilesystemVerificationResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem/verify`, filesystemRequest ?? {}),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
@@ -530,6 +538,23 @@ function projectListQuery(options: ListProjectsRequest | undefined): string {
 
 function projectSessionsQuery(options: ListProjectSessionsOptions | undefined): string {
   return options?.includeArchived === true ? "?includeArchived=true" : "";
+}
+
+function projectFilesQuery(options: ProjectFilesOptions): string {
+  const query = new URLSearchParams({ actorRef: options.actorRef });
+  if (options.path !== undefined) query.set("path", options.path);
+  if (options.depth !== undefined) query.set("depth", String(options.depth));
+  if (options.limit !== undefined) query.set("limit", String(options.limit));
+  if (options.cursor !== undefined) query.set("cursor", options.cursor);
+  return `?${query.toString()}`;
+}
+
+function projectFileContentQuery(options: ProjectFileContentOptions): string {
+  const query = new URLSearchParams({ actorRef: options.actorRef, path: options.path });
+  if (options.startLine !== undefined) query.set("startLine", String(options.startLine));
+  if (options.endLine !== undefined) query.set("endLine", String(options.endLine));
+  if (options.maxBytes !== undefined) query.set("maxBytes", String(options.maxBytes));
+  return `?${query.toString()}`;
 }
 
 function providerAvailabilityQuery(options: { readonly scopeType?: string; readonly scopeRef?: string } | undefined): string {

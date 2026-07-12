@@ -648,6 +648,52 @@ export interface ProjectFilesystemVerificationResponse {
   verification: JsonObject;
 }
 
+export type ProjectFileErrorCode = "denied" | "not_found" | "secret_redacted" | "unavailable";
+
+export interface ProjectFileTreeEntry {
+  path: string;
+  name: string;
+  kind: "file" | "directory" | "other";
+  size?: number;
+  modifiedAt?: string;
+}
+
+export interface ProjectFilesResponse {
+  projectId: string;
+  path: string;
+  entries: readonly ProjectFileTreeEntry[];
+  nextCursor?: string;
+  truncated: boolean;
+}
+
+export interface ProjectFileContentResponse {
+  projectId: string;
+  path: string;
+  content: string;
+  encoding: "utf-8";
+  contentHash: string;
+  startLine: number;
+  endLine: number;
+  totalLines: number;
+  truncated: boolean;
+}
+
+export interface ProjectFilesOptions {
+  actorRef: string;
+  path?: string;
+  depth?: number;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface ProjectFileContentOptions {
+  actorRef: string;
+  path: string;
+  startLine?: number;
+  endLine?: number;
+  maxBytes?: number;
+}
+
 export interface PublicProjectView {
   projectId: string;
   displayName: string;

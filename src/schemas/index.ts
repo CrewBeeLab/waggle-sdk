@@ -48,6 +48,8 @@ export const schemaRegistry = {
   projectCapabilityBindingResponse: { contract: "ProjectCapabilityBindingResponse", schemaName: "ProjectCapabilityBindingResponse" },
   projectFilesystemResponse: { contract: "ProjectFilesystemResponse", schemaName: "ProjectFilesystemResponse" },
   projectFilesystemVerificationResponse: { contract: "ProjectFilesystemVerificationResponse", schemaName: "ProjectFilesystemVerificationResponse" },
+  projectFilesResponse: { contract: "ProjectFilesResponse", schemaName: "ProjectFilesResponse" },
+  projectFileContentResponse: { contract: "ProjectFileContentResponse", schemaName: "ProjectFileContentResponse" },
   capabilityDefinitions: { contract: "CapabilityDefinitionsResponse", schemaName: "CapabilityDefinitionsResponse" },
   projectArtifact: { contract: "ProjectArtifactView", schemaName: "ProjectArtifactView" },
   projectArtifacts: { contract: "ProjectArtifactsResponse", schemaName: "ProjectArtifactsResponse" },

@@ -43,6 +43,28 @@ const evidence = await waggle.fetchEvidence(run.runId);
 
 Run creation only transmits caller intent. If `agentPackageId` or `agentId` is omitted, Control Plane resolves the Project/default AgentPackage and package default Agent; the SDK does not fill `sample.assistant` locally.
 
+## Governed Project files
+
+Browser clients can list and preview files through Workspace Guard without receiving host paths or direct filesystem access:
+
+```ts
+const tree = await client.projects.files(projectId, {
+  actorRef: "user:yong",
+  path: ".",
+  depth: 2,
+  limit: 200
+});
+
+const preview = await client.projects.fileContent(projectId, {
+  actorRef: "user:yong",
+  path: "src/index.ts",
+  startLine: 1,
+  endLine: 200
+});
+```
+
+Tree responses are paginated and bounded. Content responses are line/byte bounded. Project binding, actor Session, path traversal, ignored paths, and secret-file policies are enforced by Waggle; public failures use `denied`, `not_found`, `secret_redacted`, or `unavailable`.
+
 Session-bound runs support the same root-agent intent via `client.runs.createForSession({ sessionId, agentId, agentPackageId, input })`. Waggle still owns execution: `/runs/:id/execute` drives the PI/OpenCode-style loop to terminal, all tools go through Waggle Tool Proxy and permission boundaries, and Desktop/product clients only send, stream, approve, and display. `watchRun` / `streamRun` pass through product-visible SSE events including `message.delta`, `message.completed`, `tool.call.started`, `tool.call.completed`, `tool.call.failed`, `permission.decision.recorded`, and `confirmation.requested`.
 
 ## Session lifecycle
