@@ -22,6 +22,37 @@ test("TimelineReducer builds interleaved assistant/tool timeline from RunEvent",
   assert.equal(state.segmentsById["tool:tool_1"].publicView.title, "Read file · src/index.ts");
 });
 
+test("slim runtime message projection rebuilds text and thinking parts without raw payloads", async () => {
+  const slim = [
+    event(12, "message.delta", { messageId: "msg_slim", messagePartId: "part_thinking", kind: "thinking", delta: "Inspecting", renderHint: "plain_streaming" }, { messageId: "msg_slim", messagePartId: "part_thinking" }),
+    event(18, "message.delta", { messageId: "msg_slim", messagePartId: "part_text", kind: "text", delta: "Hello ", renderHint: "markdown" }, { messageId: "msg_slim", messagePartId: "part_text" }),
+    event(27, "message.delta", { messageId: "msg_slim", messagePartId: "part_text", kind: "text", delta: "world", renderHint: "markdown" }, { messageId: "msg_slim", messagePartId: "part_text" }),
+    event(35, "message.completed", { messageId: "msg_slim", messagePartId: "part_text", kind: "text", finalText: "Hello world", status: "completed", renderHint: "markdown" }, { messageId: "msg_slim", messagePartId: "part_text" })
+  ];
+  assert.equal(JSON.stringify(slim).includes('"message"'), false);
+  assert.equal(JSON.stringify(slim).includes('"partial"'), false);
+  assert.equal(JSON.stringify(slim).includes('"arguments"'), false);
+  const state = slim.reduce(reduceTimelineEvent, createTimelineState("run_1", "session_1"));
+  assert.deepEqual(state.orderedSegmentIds, ["part_thinking", "part_text"]);
+  assert.equal(state.segmentsById.part_thinking.contentKind, "thinking");
+  assert.equal(state.segmentsById.part_thinking.text, "Inspecting");
+  assert.equal(state.segmentsById.part_text.contentKind, "text");
+  assert.equal(state.segmentsById.part_text.text, "Hello world");
+  assert.equal(state.segmentsById.part_text.completed, true);
+
+  const controller = createRunTimelineController({ client: { runs: { events: async function* () { for (const item of slim) yield item; } } }, runId: "run_1" });
+  await controller.start();
+  assert.equal(controller.getState().segmentsById.part_text.text, "Hello world");
+  assert.equal(controller.getState().lastSequence, 35);
+
+  const buffer = new AssistantTextStreamBuffer({ minCharsLatin: 6, maxDelayMs: 1000 });
+  buffer.append("Hello ");
+  assert.equal(buffer.shouldFlush(1), true);
+  assert.equal(buffer.flush(1), "Hello ");
+  buffer.append("world");
+  assert.equal(buffer.complete("Hello world"), "Hello world");
+});
+
 test("TimelineReducer links diff and approval segments", () => {
   const events = [
     event(1, "tool.call.completed", { toolCallId: "tool_patch", publicView: { ...toolView("tool_patch", "succeeded"), diffRef: { diffId: "diff_tool_patch" } } }, { toolCallId: "tool_patch" }),

@@ -35,6 +35,19 @@ The SDK passes `agentPackageId` and `agentId` through when supplied. Defaults ar
 
 Session-bound runs also accept root-agent intent: `client.runs.createForSession({ sessionId, agentId, agentPackageId, input })`. Clients do not run a local tool loop. `client.runs.execute(runId)` asks Control Plane to drive the PI/OpenCode-style agent loop to terminal, with every tool call enforced by Waggle Tool Proxy / RunPermissionBoundary. `interactive.streamRun` and `interactive.watchRun` preserve product-visible SSE loop events such as `message.delta`, `message.completed`, `tool.call.started`, `tool.call.completed`, `tool.call.failed`, `permission.decision.recorded`, and `confirmation.requested`.
 
+## Bounded message events (0.8.9)
+
+Runtime message events use a bounded public projection. A text or thinking delta contains only `messageId`, `messagePartId`, `kind`, incremental `delta`, and `renderHint`; `message.completed` may add bounded `finalText`. Raw runtime `message`, `partial`, provider objects, tool `arguments`, `patchText`, command bodies, and environment values are not public RunEvent fields.
+
+`OrderedRunEventQueue` now supports `allowSparseSequences`. The SDK timeline controller enables it because public sequences are immutable trace cursors and may skip internal or redacted events. HTTP and SSE remain ordered by sequence; consumers should resume from the last applied sequence and must not infer that every integer is product-visible.
+
+Migration from 0.8.8:
+
+- Read `payload.delta` and correlate by `payload.messagePartId`; do not inspect `payload.assistantMessageEvent` or `payload.message`.
+- Use `payload.kind` to distinguish `text` and `thinking` parts.
+- Render tools only from `payload.publicView` or the public tool-call detail/list APIs. Public tool-call lists no longer contain persistence `input` or `output`.
+- Use `allowSparseSequences: true` when constructing an ordered queue directly for the public stream. `createRunTimelineController` already does this.
+
 ## Session lifecycle
 
 The public lifecycle is `active -> archived`. New code should call `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. Deprecated `closeSession(...)` / `sessions.close(...)` methods are compatibility wrappers for older integrations and should not be used in UI copy or new product flows. `client.projects.listSessions(projectId)` returns active sessions by default; use `{ includeArchived: true }` for history views.

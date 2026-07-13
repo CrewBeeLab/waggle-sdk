@@ -25,6 +25,7 @@ export interface RunEventReducer {
 export interface OrderedRunEventQueueOptions {
   readonly gapTimeoutMs?: number;
   readonly maxBufferSize?: number;
+  readonly allowSparseSequences?: boolean;
   readonly onGap?: (gap: { readonly expected: number; readonly received: number }) => void;
   readonly onDuplicate?: (event: RunEvent) => void;
 }
@@ -69,6 +70,10 @@ export class OrderedRunEventQueue {
     if (event.sequence <= this.#lastAppliedSequence || this.#buffer.has(event.sequence)) {
       this.#options.onDuplicate?.(event);
       return [];
+    }
+    if (this.#options.allowSparseSequences === true) {
+      this.#lastAppliedSequence = event.sequence;
+      return [event];
     }
     this.#buffer.set(event.sequence, event);
     if (this.#buffer.size > (this.#options.maxBufferSize ?? 1000)) {

@@ -71,6 +71,7 @@ export interface TimelineSegmentBase {
 
 export interface AssistantTextSegment extends TimelineSegmentBase {
   readonly kind: "assistant_text";
+  readonly contentKind?: "text" | "thinking" | string;
   readonly messageId?: string;
   readonly messagePartId: string;
   readonly text: string;
@@ -280,7 +281,7 @@ export function createRunTimelineController(input: CreateRunTimelineControllerIn
     .sort((left, right) => left.sequence - right.sequence)
     .reduce(reduceTimelineEvent, createTimelineState(input.runId, input.sessionId));
   const listeners = new Set<(state: TimelineState) => void>();
-  const queue = new OrderedRunEventQueue({ fromSequence: Math.max(input.fromSequence ?? 0, state.lastSequence) });
+  const queue = new OrderedRunEventQueue({ fromSequence: Math.max(input.fromSequence ?? 0, state.lastSequence), allowSparseSequences: true });
   void input.streamBufferOptions;
 
   const notify = () => {
@@ -405,7 +406,8 @@ function assistantSegment(event: RunEvent, text: string): AssistantTextSegment {
   const id = messagePartId(event);
   const messageId = readString(event.payload, "messageId");
   const renderHint = readString(event.payload, "renderHint");
-  return { id, kind: "assistant_text", runId: event.runId, sequence: event.sequence, ...(event.timestamp === undefined ? {} : { timestamp: event.timestamp }), ...(messageId === undefined ? {} : { messageId }), messagePartId: id, text, completed: false, ...(renderHint === undefined ? {} : { renderHint }) };
+  const contentKind = readString(event.payload, "kind");
+  return { id, kind: "assistant_text", runId: event.runId, sequence: event.sequence, ...(event.timestamp === undefined ? {} : { timestamp: event.timestamp }), ...(messageId === undefined ? {} : { messageId }), ...(contentKind === undefined ? {} : { contentKind }), messagePartId: id, text, completed: false, ...(renderHint === undefined ? {} : { renderHint }) };
 }
 
 function approvalSegment(event: RunEvent): ApprovalSegment {

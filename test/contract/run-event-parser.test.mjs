@@ -104,6 +104,17 @@ test("OrderedRunEventQueue reorders events and reports gaps", () => {
   assert.deepEqual(queue.push(second), []);
 });
 
+test("OrderedRunEventQueue accepts sparse public cursor sequences without artificial gaps", () => {
+  const gaps = [];
+  const queue = new OrderedRunEventQueue({ allowSparseSequences: true, onGap: (gap) => gaps.push(gap) });
+  const event = (sequence) => ({ id: `evt_${sequence}`, runId: "run_1", sessionId: "session_1", sequence, type: "message.delta", timestamp: "2026-07-13T00:00:00.000Z", payload: { messageId: "msg_1", messagePartId: "part_1", kind: "text", delta: "x" }, visibility: "product" });
+  assert.deepEqual(queue.push(event(12)).map((item) => item.sequence), [12]);
+  assert.deepEqual(queue.push(event(18)).map((item) => item.sequence), [18]);
+  assert.deepEqual(queue.push(event(31)).map((item) => item.sequence), [31]);
+  assert.deepEqual(gaps, []);
+  assert.equal(queue.getLastAppliedSequence(), 31);
+});
+
 test("RunEventClient streams typed SSE frames with Last-Event-ID resume", async () => {
   const calls = [];
   const source = {

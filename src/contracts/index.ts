@@ -272,8 +272,14 @@ export type RunEventType =
 
 export interface MessageRunEventPayload extends JsonObject {
   role?: "assistant" | "user" | "system" | "tool" | string;
+  messageId?: string;
+  messagePartId?: string;
+  kind?: "text" | "thinking" | string;
   content?: string;
   delta?: string;
+  finalText?: string;
+  status?: "completed" | string;
+  renderHint?: "plain_streaming" | "markdown" | string;
 }
 
 export interface ToolCallRunEventPayload extends JsonObject {
