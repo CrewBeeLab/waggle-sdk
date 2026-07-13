@@ -48,6 +48,14 @@ Migration from 0.8.8:
 - Render tools only from `payload.publicView` or the public tool-call detail/list APIs. Public tool-call lists no longer contain persistence `input` or `output`.
 - Use `allowSparseSequences: true` when constructing an ordered queue directly for the public stream. `createRunTimelineController` already does this.
 
+### Direct Mode shell previews
+
+For projects created from `desktop-default`, governed `shell.exec` events and tool-call APIs expose a bounded, redacted `inputPreview` and `outputPreview`. The input preview may contain the command and working directory; the output preview may contain stdout, stderr, exit code, truncation state, and the public view duration. Control characters, ANSI sequences, configured secret fields, secret-shaped values, and sensitive command arguments are removed before projection. The ordinary public view does not advertise `show_full_output`; raw output remains a separately authorized developer API.
+
+Projects outside Direct Mode retain Product Mode behavior: tool names, command details, shell output, and developer references are not exposed. Consumers must render the server-provided `publicView` rather than reconstructing it from raw fields.
+
+The timeline reducer merges tool lifecycle views information-monotonically. A terminal event cannot discard a safe input preview received on the started event, and output deltas or terminal output enrich the same segment.
+
 ## Session lifecycle
 
 The public lifecycle is `active -> archived`. New code should call `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. Deprecated `closeSession(...)` / `sessions.close(...)` methods are compatibility wrappers for older integrations and should not be used in UI copy or new product flows. `client.projects.listSessions(projectId)` returns active sessions by default; use `{ includeArchived: true }` for history views.

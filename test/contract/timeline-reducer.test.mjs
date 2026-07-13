@@ -22,6 +22,38 @@ test("TimelineReducer builds interleaved assistant/tool timeline from RunEvent",
   assert.equal(state.segmentsById["tool:tool_1"].publicView.title, "Read file · src/index.ts");
 });
 
+test("TimelineReducer retains the richest safe shell preview through terminal events", () => {
+  const started = {
+    ...toolView("tool_shell", "running"),
+    toolName: "shell.exec",
+    displayName: "Run command",
+    title: "Run command",
+    summary: "Run command",
+    inputPreview: { kind: "terminal", content: "echo SAFE_MARKER", path: ".", truncated: false }
+  };
+  const completed = {
+    toolCallId: "tool_shell",
+    toolName: "shell.exec",
+    displayName: "Run command",
+    title: "Run command",
+    summary: "Run command",
+    status: "succeeded",
+    effect: "execute",
+    riskLevel: "medium",
+    durationMs: 12,
+    outputPreview: { kind: "terminal", stdoutPreview: "SAFE_MARKER\n", stderrPreview: "", exitCode: 0, truncated: false }
+  };
+  const state = [
+    event(1, "tool.call.started", { toolCallId: "tool_shell", publicView: started }, { toolCallId: "tool_shell" }),
+    event(2, "tool.call.completed", { toolCallId: "tool_shell", publicView: completed }, { toolCallId: "tool_shell" })
+  ].reduce(reduceTimelineEvent, createTimelineState("run_1"));
+  const view = state.segmentsById["tool:tool_shell"].publicView;
+  assert.equal(view.inputPreview.content, "echo SAFE_MARKER");
+  assert.equal(view.outputPreview.stdoutPreview, "SAFE_MARKER\n");
+  assert.equal(view.outputPreview.exitCode, 0);
+  assert.equal(view.durationMs, 12);
+});
+
 test("slim runtime message projection rebuilds text and thinking parts without raw payloads", async () => {
   const slim = [
     event(12, "message.delta", { messageId: "msg_slim", messagePartId: "part_thinking", kind: "thinking", delta: "Inspecting", renderHint: "plain_streaming" }, { messageId: "msg_slim", messagePartId: "part_thinking" }),

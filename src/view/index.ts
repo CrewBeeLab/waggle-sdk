@@ -371,7 +371,9 @@ function reduceToolCallSegment(state: TimelineState, event: RunEvent): TimelineS
   const toolCallId = readCorrelation(event, "toolCallId") ?? readString(event.payload, "toolCallId") ?? `tool_${event.sequence}`;
   const id = `tool:${toolCallId}`;
   const existing = state.segmentsById[id];
-  const basePublicView = readToolCallPublicView(event.payload) ?? (existing?.kind === "tool_call" ? existing.publicView : fallbackToolPublicView(event, toolCallId));
+  const previousPublicView = existing?.kind === "tool_call" ? existing.publicView : undefined;
+  const eventPublicView = readToolCallPublicView(event.payload);
+  const basePublicView = mergeToolPublicView(previousPublicView, eventPublicView ?? fallbackToolPublicView(event, toolCallId));
   const inputPreview = readJsonObject(event.payload, "inputPreview") as ToolPreview | undefined;
   const outputPreviewDelta = readJsonObject(event.payload, "outputPreviewDelta") as ToolPreview | undefined;
   const publicView = {
@@ -391,6 +393,24 @@ function reduceToolCallSegment(state: TimelineState, event: RunEvent): TimelineS
     status,
     publicView: { ...publicView, status }
   });
+}
+
+function mergeToolPublicView(previous: ToolCallPublicView | undefined, next: ToolCallPublicView): ToolCallPublicView {
+  if (previous === undefined) return next;
+  const inputPreview = mergeOptionalToolPreview(previous.inputPreview, next.inputPreview);
+  const outputPreview = mergeOptionalToolPreview(previous.outputPreview, next.outputPreview);
+  return {
+    ...previous,
+    ...next,
+    ...(inputPreview === undefined ? {} : { inputPreview }),
+    ...(outputPreview === undefined ? {} : { outputPreview })
+  };
+}
+
+function mergeOptionalToolPreview(previous: ToolPreview | undefined, next: ToolPreview | undefined): ToolPreview | undefined {
+  if (previous === undefined) return next;
+  if (next === undefined) return previous;
+  return mergeToolPreview(previous, next);
 }
 
 function resolveApprovalSegment(state: TimelineState, event: RunEvent): TimelineState {
