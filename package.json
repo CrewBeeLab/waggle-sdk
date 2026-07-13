@@ -1,6 +1,6 @@
 {
   "name": "@crewbeelab/waggle-sdk",
-  "version": "0.8.12",
+  "version": "0.8.13",
   "license": "UNLICENSED",
   "packageManager": "pnpm@11.1.2",
   "type": "module",

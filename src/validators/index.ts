@@ -130,6 +130,41 @@ export function validateCreateProjectRequest(value: unknown): ValidationReport {
   return reportFromDiagnostics(diagnostics);
 }
 
+export function validatePublicProjectSessionView(value: unknown): ValidationReport {
+  if (!isRecord(value)) return errorReport("WAGGLE_PROJECT_SESSION_INVALID", "$", "PublicProjectSessionView must be an object.");
+  const diagnostics: ValidationDiagnostic[] = [];
+  if (!isNonEmptyString(value.sessionId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_ID", "$.sessionId", "Session response must include sessionId."));
+  if (!isNonEmptyString(value.id)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_ID", "$.id", "Session response must include id."));
+  if (!isNonEmptyString(value.updatedAt)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_UPDATED_AT", "$.updatedAt", "Session response must include updatedAt."));
+
+  if (value.latestRunSummary !== undefined) {
+    const summary = asRecord(value.latestRunSummary);
+    const allowedStatuses = new Set(["idle", "running", "waiting_for_approval", "succeeded", "failed", "cancelled", "expired"]);
+    if (!allowedStatuses.has(String(summary.status))) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_RUN_STATUS", "$.latestRunSummary.status", "Latest Run summary status must use the public Session Run vocabulary."));
+    if (!isNonEmptyString(summary.updatedAt)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_RUN_UPDATED_AT", "$.latestRunSummary.updatedAt", "Latest Run summary must include updatedAt."));
+    if (!Number.isInteger(summary.pendingConfirmationCount) || Number(summary.pendingConfirmationCount) < 0) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_PENDING_CONFIRMATIONS", "$.latestRunSummary.pendingConfirmationCount", "Latest Run summary pendingConfirmationCount must be a non-negative integer."));
+    if (summary.status === "idle" && summary.runId !== undefined) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_IDLE_RUN_ID", "$.latestRunSummary.runId", "An idle Session with no Runs must not include runId."));
+    if (summary.status !== "idle" && !isNonEmptyString(summary.runId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSION_RUN_ID", "$.latestRunSummary.runId", "A non-idle latest Run summary must include runId."));
+  }
+  return reportFromDiagnostics(diagnostics);
+}
+
+export function validateProjectSessionsResponse(value: unknown): ValidationReport {
+  if (!isRecord(value)) return errorReport("WAGGLE_PROJECT_SESSIONS_INVALID", "$", "ProjectSessionsResponse must be an object.");
+  const diagnostics: ValidationDiagnostic[] = [];
+  if (!isNonEmptyString(value.projectId)) diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSIONS_PROJECT_ID", "$.projectId", "Project Session list must include projectId."));
+  if (!Array.isArray(value.sessions)) {
+    diagnostics.push(errorDiagnostic("WAGGLE_PROJECT_SESSIONS_LIST", "$.sessions", "Project Session list must include a sessions array."));
+  } else {
+    value.sessions.forEach((session, index) => {
+      for (const diagnostic of validatePublicProjectSessionView(session).diagnostics) {
+        diagnostics.push({ ...diagnostic, path: `$.sessions[${index}]${diagnostic.path.slice(1)}` });
+      }
+    });
+  }
+  return reportFromDiagnostics(diagnostics);
+}
+
 export function validateBusinessEffectProposal(value: unknown): ValidationReport {
   return hasLiteral(value, "kind", "business_effect_proposal") ? okReport() : errorReport("WAGGLE_PROPOSAL_INVALID", "$.kind", "BusinessEffectProposal kind must be business_effect_proposal.");
 }

@@ -812,7 +812,18 @@ export interface PublicProjectSessionView {
   createdAt: string;
   updatedAt: string;
   archivedAt?: string;
+  latestRunSummary?: PublicProjectSessionLatestRunSummary;
   metadata?: JsonObject;
+}
+
+export type PublicProjectSessionRunStatus = "idle" | "running" | "waiting_for_approval" | "succeeded" | "failed" | "cancelled" | "expired";
+
+export interface PublicProjectSessionLatestRunSummary {
+  /** Absent only when status is idle because the Session has no Runs. */
+  runId?: string;
+  status: PublicProjectSessionRunStatus;
+  updatedAt: string;
+  pendingConfirmationCount: number;
 }
 
 export interface ListProjectSessionsOptions {

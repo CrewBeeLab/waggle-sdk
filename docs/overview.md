@@ -60,6 +60,8 @@ Starting with SDK 0.8.11, lifecycle `publicView.inputPreview` and `publicView.ou
 
 Starting with SDK 0.8.12, `PublicProjectView.workspaceSummary` carries the active filesystem binding's safe list projection. Its classification is `local_folder`, `managed_workspace`, `product_workspace`, or `unavailable`. Direct Mode may include a user-facing `displayPath`; Product Mode never receives host, container, canonical, state, policy, or credential binding fields. Clients can render and search a Project picker from `projects.list()` without a per-Project filesystem fanout, while the existing `projects.filesystem(projectId)` route remains available for detailed verification.
 
+Starting with SDK 0.8.13, `PublicProjectSessionView.latestRunSummary` is the server-authoritative projection for Session lists. It uses `idle | running | waiting_for_approval | succeeded | failed | cancelled | expired`, includes latest Run activity and pending confirmation count, and lets a client render the page without calling `sessions.runs()` for every row. Absence remains accepted for compatibility with older Control Planes; clients should treat it as unknown and may use a targeted detail lookup.
+
 ## Session lifecycle
 
 The public lifecycle is `active -> archived`. New code should call `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. Deprecated `closeSession(...)` / `sessions.close(...)` methods are compatibility wrappers for older integrations and should not be used in UI copy or new product flows. `client.projects.listSessions(projectId)` returns active sessions by default; use `{ includeArchived: true }` for history views.
