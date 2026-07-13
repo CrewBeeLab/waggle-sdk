@@ -746,10 +746,18 @@ export interface ProjectFileContentOptions {
   maxBytes?: number;
 }
 
+export type PublicProjectWorkspaceClassification = "local_folder" | "managed_workspace" | "product_workspace" | "unavailable";
+
+export interface PublicProjectWorkspaceSummary {
+  classification: PublicProjectWorkspaceClassification;
+  displayPath?: string;
+}
+
 export interface PublicProjectView {
   projectId: string;
   displayName: string;
   status: ProjectStatus;
+  workspaceSummary?: PublicProjectWorkspaceSummary;
   external?: ProjectExternalRef;
   metadata?: ProjectMetadata;
   createdAt: string;

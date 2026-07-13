@@ -138,6 +138,28 @@ test("SDK compatibility metadata is concrete and client can evaluate server comp
   assert.equal(looseSha.issues.some((issue) => issue.includes("protocol SHA mismatch")), false);
 });
 
+test("SDK project list exposes safe workspace summaries in one request", async () => {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method ?? "GET" });
+    return jsonResponse({
+      projects: [
+        { projectId: "project_local", displayName: "Same Name", status: "active", workspaceSummary: { classification: "local_folder", displayPath: "E:\\repo-a" }, createdAt: "2026-07-13T00:00:00.000Z", updatedAt: "2026-07-13T01:00:00.000Z" },
+        { projectId: "project_managed", displayName: "Same Name", status: "active", workspaceSummary: { classification: "managed_workspace" }, createdAt: "2026-07-13T00:00:00.000Z", updatedAt: "2026-07-13T02:00:00.000Z" },
+        { projectId: "project_product", displayName: "Product", status: "active", workspaceSummary: { classification: "product_workspace" }, createdAt: "2026-07-13T00:00:00.000Z", updatedAt: "2026-07-13T03:00:00.000Z" },
+        { projectId: "project_unavailable", displayName: "Unavailable", status: "active", workspaceSummary: { classification: "unavailable" }, createdAt: "2026-07-13T00:00:00.000Z", updatedAt: "2026-07-13T04:00:00.000Z" }
+      ]
+    });
+  };
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+  const response = await client.projects.list();
+  assert.equal(response.projects[0].workspaceSummary.displayPath, "E:\\repo-a");
+  assert.equal(response.projects[1].workspaceSummary.classification, "managed_workspace");
+  assert.equal(response.projects[2].workspaceSummary.classification, "product_workspace");
+  assert.equal(response.projects[3].workspaceSummary.classification, "unavailable");
+  assert.deepEqual(calls, [{ url: "https://waggle.test/waggle/v1/projects", method: "GET" }]);
+});
+
 test("SDK client exposes current resource namespaces and routes", async () => {
   const calls = [];
   const fetch = async (url, init = {}) => {

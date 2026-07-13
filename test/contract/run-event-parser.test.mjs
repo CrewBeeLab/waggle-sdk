@@ -9,6 +9,9 @@ test("SDK schema registry maps runEvent to canonical RunEvent schema", () => {
   assert.equal(schemaRegistry.runEvent.schemaName, "RunEvent");
   assert.equal(schemaRegistry.projectArtifact.contract, "ProjectArtifactView");
   assert.equal(schemaRegistry.projectArtifacts.contract, "ProjectArtifactsResponse");
+  assert.deepEqual(schemaRegistry.project, { contract: "PublicProjectView", schemaName: "PublicProjectView" });
+  assert.deepEqual(schemaRegistry.projectWorkspaceSummary, { contract: "PublicProjectWorkspaceSummary", schemaName: "PublicProjectWorkspaceSummary" });
+  assert.deepEqual(schemaRegistry.projectList, { contract: "ListProjectsResponse", schemaName: "ListProjectsResponse" });
   assert.equal(schemaRegistry.projectSession.contract, "PublicProjectSessionView");
   assert.equal(schemaRegistry.projectSessions.contract, "ProjectSessionsResponse");
   assert.equal(schemaRegistry.providerBundle.contract, "ProviderBundle");
