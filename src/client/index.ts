@@ -59,6 +59,8 @@ import type {
   ProjectAgentPackageBindingResponse,
   PublicProjectView,
   RunConfirmationsResponse,
+  RunDiffFileResponse,
+  RunDiffResponse,
   RunEvent,
   RunEventsResponse,
   RunPermissionsResponse,
@@ -265,8 +267,8 @@ export interface WaggleClient {
     toolCall(runId: string, toolCallId: string): Promise<ToolCallPublicView>;
     toolCallOutput(runId: string, toolCallId: string): Promise<JsonObject>;
     rawToolOutput(runId: string, toolCallId: string): Promise<JsonObject>;
-    diff(runId: string, diffId: string): Promise<JsonObject>;
-    diffFile(runId: string, diffId: string, path: string): Promise<JsonObject>;
+    diff(runId: string, diffId: string): Promise<RunDiffResponse>;
+    diffFile(runId: string, diffId: string, path: string): Promise<RunDiffFileResponse>;
     permissionDecisions(runId: string): Promise<JsonObject>;
     permissions(runId: string): Promise<RunPermissionsResponse>;
     explainPermission(runId: string, request: PermissionExplainRequest): Promise<JsonObject>;
@@ -447,8 +449,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       toolCall: (runId, toolCallId) => get<ToolCallPublicView>(`/waggle/v1/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}`),
       toolCallOutput: (runId, toolCallId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}/output?view=preview`),
       rawToolOutput: (runId, toolCallId) => get<JsonObject>(`/waggle/v1/dev/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}/raw-output`),
-      diff: (runId, diffId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/diffs/${encode(diffId)}`),
-      diffFile: (runId, diffId, path) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/diffs/${encode(diffId)}/files/${encode(path)}`),
+      diff: (runId, diffId) => get<RunDiffResponse>(`/waggle/v1/runs/${encode(runId)}/diffs/${encode(diffId)}`),
+      diffFile: (runId, diffId, path) => get<RunDiffFileResponse>(`/waggle/v1/runs/${encode(runId)}/diffs/${encode(diffId)}/files/${encode(path)}`),
       permissionDecisions: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permission-decisions`),
       permissions: (runId) => get<RunPermissionsResponse>(`/waggle/v1/runs/${encode(runId)}/permissions`),
       explainPermission: (runId, permissionRequest) => post<JsonObject>(`/waggle/v1/runs/${encode(runId)}/permissions/explain`, permissionRequest),

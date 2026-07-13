@@ -462,6 +462,52 @@ export interface RunConfirmationsResponse {
   confirmations: readonly JsonObject[];
 }
 
+export type RunDiffContentAvailability = "available" | "redacted" | "binary_unavailable" | "oversized_unavailable";
+
+export interface RunDiffChangedFile {
+  path: string;
+  status: "added" | "modified" | "deleted" | "renamed";
+  additions: number;
+  deletions: number;
+  contentAvailability: RunDiffContentAvailability;
+  redacted: boolean;
+  binary: boolean;
+  truncated: boolean;
+  beforeHash: string | null;
+  afterHash: string | null;
+  unavailableReason?: string;
+}
+
+export interface RunDiffResponse {
+  diffId: string;
+  toolCallId: string;
+  workspaceOperationId: string;
+  operation: "patch" | "revert";
+  changedFiles: readonly RunDiffChangedFile[];
+  additions: number;
+  deletions: number;
+  contentAvailable: boolean;
+  snapshotHash: string;
+  diffSummary: string;
+  createdAt: string;
+}
+
+export interface RunDiffFile extends Omit<RunDiffChangedFile, "beforeHash" | "afterHash"> {
+  beforeExists: boolean;
+  afterExists: boolean;
+  beforeHash?: string;
+  afterHash?: string;
+  beforeContent?: string;
+  afterContent?: string;
+  unifiedDiff?: string;
+}
+
+export interface RunDiffFileResponse {
+  diffId: string;
+  snapshotHash: string;
+  file: RunDiffFile;
+}
+
 export interface RunPermissionsResponse {
   runPermissionBoundary?: RunPermissionBoundaryView;
   permissionDecisions: readonly JsonObject[];
