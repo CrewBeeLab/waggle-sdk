@@ -56,6 +56,8 @@ Projects outside Direct Mode retain Product Mode behavior: tool names, command d
 
 The timeline reducer merges tool lifecycle views information-monotonically. A terminal event cannot discard a safe input preview received on the started event, and output deltas or terminal output enrich the same segment.
 
+Starting with SDK 0.8.11, lifecycle `publicView.inputPreview` and `publicView.outputPreview` values are treated as idempotent snapshots. Repeated started/completed snapshots do not duplicate command or output text, richer safe fields are retained when a later snapshot is poorer, and only explicit `outputPreviewDelta` values are appended. This keeps full replay and SSE reconnect equivalent without guessing whether repeated text is legitimate content.
+
 ## Session lifecycle
 
 The public lifecycle is `active -> archived`. New code should call `client.projects.archiveSession(projectId, sessionId)` or `client.sessions.archive(sessionId)`. Deprecated `closeSession(...)` / `sessions.close(...)` methods are compatibility wrappers for older integrations and should not be used in UI copy or new product flows. `client.projects.listSessions(projectId)` returns active sessions by default; use `{ includeArchived: true }` for history views.

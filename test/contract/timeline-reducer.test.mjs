@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createTimelineState, reduceTimelineEvent, AssistantTextStreamBuffer, buildToolSegmentView, createRunLoopStripState, reduceRunLoopStripEvent, createRunTimelineController } from "../../dist/view/index.js";
+import { createTimelineState, reduceTimelineEvent, AssistantTextStreamBuffer, buildToolSegmentView, createRunLoopStripState, reduceRunLoopStripEvent, createRunTimelineController, fallbackToolTarget } from "../../dist/view/index.js";
 import { expectInterleavedOrder, expectNoDuplicateSegments, expectStreamingFlushBudget, expectTimelineSegments, runTimelineFixture } from "../../dist/testing/index.js";
 
 test("TimelineReducer builds interleaved assistant/tool timeline from RunEvent", () => {
@@ -41,6 +41,7 @@ test("TimelineReducer retains the richest safe shell preview through terminal ev
     effect: "execute",
     riskLevel: "medium",
     durationMs: 12,
+    inputPreview: { kind: "terminal", content: "echo SAFE_MARKER", path: ".", truncated: false },
     outputPreview: { kind: "terminal", stdoutPreview: "SAFE_MARKER\n", stderrPreview: "", exitCode: 0, truncated: false }
   };
   const state = [
@@ -52,6 +53,53 @@ test("TimelineReducer retains the richest safe shell preview through terminal ev
   assert.equal(view.outputPreview.stdoutPreview, "SAFE_MARKER\n");
   assert.equal(view.outputPreview.exitCode, 0);
   assert.equal(view.durationMs, 12);
+  assert.equal(view.inputPreview.content, "echo SAFE_MARKER");
+});
+
+test("TimelineReducer treats lifecycle previews as snapshots and only explicit output deltas as append-only", () => {
+  const started = {
+    ...toolView("tool_snapshot", "running"),
+    toolName: "shell.exec",
+    inputPreview: { kind: "terminal", label: "Command", content: "echo SNAPSHOT_MARKER", path: "workspace", byteSize: 20, truncated: true },
+    outputPreview: { kind: "terminal", stdoutPreview: "A" }
+  };
+  const terminal = {
+    ...started,
+    status: "succeeded",
+    inputPreview: { kind: "terminal", content: "echo SNAPSHOT_MARKER", truncated: false },
+    outputPreview: { kind: "terminal", stdoutPreview: "ABC", stderrPreview: "warning\n", exitCode: 0, truncated: false }
+  };
+  const events = [
+    event(1, "tool.call.started", { toolCallId: "tool_snapshot", publicView: started }, { toolCallId: "tool_snapshot" }),
+    event(2, "tool.call.output.delta", { toolCallId: "tool_snapshot", outputPreviewDelta: { kind: "terminal", stdoutPreview: "B" } }, { toolCallId: "tool_snapshot" }),
+    event(3, "tool.call.output.delta", { toolCallId: "tool_snapshot", outputPreviewDelta: { kind: "terminal", stdoutPreview: "C" } }, { toolCallId: "tool_snapshot" }),
+    event(4, "tool.call.completed", { toolCallId: "tool_snapshot", publicView: terminal }, { toolCallId: "tool_snapshot" })
+  ];
+  const state = events.reduce(reduceTimelineEvent, createTimelineState("run_1"));
+  const view = state.segmentsById["tool:tool_snapshot"].publicView;
+  assert.equal(view.inputPreview.content, "echo SNAPSHOT_MARKER");
+  assert.equal(view.inputPreview.path, "workspace");
+  assert.equal(view.inputPreview.byteSize, 20);
+  assert.equal(view.inputPreview.truncated, true);
+  assert.equal(fallbackToolTarget(view.inputPreview), "workspace");
+  assert.equal(view.outputPreview.stdoutPreview, "ABC");
+  assert.equal(view.outputPreview.stderrPreview, "warning\n");
+  assert.equal(view.outputPreview.exitCode, 0);
+
+  const replayed = [...events, events[3]].reduce(reduceTimelineEvent, createTimelineState("run_1"));
+  assert.deepEqual(replayed.segmentsById["tool:tool_snapshot"].publicView, view);
+});
+
+test("TimelineReducer appends genuine ordered output deltas exactly once", async () => {
+  const deltas = ["A", "B", "C"].map((value, index) => event(index + 2, "tool.call.output.delta", { toolCallId: "tool_delta", outputPreviewDelta: { kind: "terminal", stdoutPreview: value } }, { toolCallId: "tool_delta" }));
+  const started = event(1, "tool.call.started", { toolCallId: "tool_delta", publicView: { ...toolView("tool_delta", "running"), toolName: "shell.exec" } }, { toolCallId: "tool_delta" });
+  const stream = [started, ...deltas, deltas[1]];
+  const state = stream.reduce(reduceTimelineEvent, createTimelineState("run_1"));
+  assert.equal(state.segmentsById["tool:tool_delta"].publicView.outputPreview.stdoutPreview, "ABC");
+
+  const controller = createRunTimelineController({ client: { runs: { events: async function* () { for (const item of stream) yield item; } } }, runId: "run_1" });
+  await controller.start();
+  assert.equal(controller.getState().segmentsById["tool:tool_delta"].publicView.outputPreview.stdoutPreview, "ABC");
 });
 
 test("slim runtime message projection rebuilds text and thinking parts without raw payloads", async () => {
@@ -110,9 +158,16 @@ test("AssistantTextStreamBuffer batches short CJK deltas", () => {
 });
 
 test("buildToolSegmentView hides toolName in product mode", () => {
-  const view = buildToolSegmentView({ ...toolView("tool_1", "succeeded"), developerRefs: { traceRef: "trace_1" } }, { productMode: true });
+  const view = buildToolSegmentView({
+    ...toolView("tool_1", "succeeded"),
+    inputPreview: { kind: "terminal", content: "echo SAFE", path: "workspace" },
+    outputPreview: { kind: "terminal", stdoutPreview: "SAFE\n" },
+    developerRefs: { traceRef: "trace_1" }
+  }, { productMode: true });
   assert.equal("toolName" in view, false);
   assert.equal("developerRefs" in view, false);
+  assert.equal(view.inputPreview.content, "echo SAFE");
+  assert.equal(view.outputPreview.stdoutPreview, "SAFE\n");
 });
 
 test("RunLoopStrip reducer summarizes current run phase", () => {

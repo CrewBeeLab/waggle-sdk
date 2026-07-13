@@ -378,7 +378,7 @@ function reduceToolCallSegment(state: TimelineState, event: RunEvent): TimelineS
   const outputPreviewDelta = readJsonObject(event.payload, "outputPreviewDelta") as ToolPreview | undefined;
   const publicView = {
     ...basePublicView,
-    ...(inputPreview === undefined ? {} : { inputPreview }),
+    ...(inputPreview === undefined ? {} : { inputPreview: mergeToolPreviewSnapshot(basePublicView.inputPreview, inputPreview) }),
     ...(outputPreviewDelta === undefined ? {} : { outputPreview: mergeToolPreview(basePublicView.outputPreview, outputPreviewDelta) })
   };
   const status = event.type === "tool.call.completed" ? "succeeded" : event.type === "tool.call.failed" ? "failed" : event.type === "tool.call.denied" ? "denied" : publicView.status;
@@ -410,7 +410,7 @@ function mergeToolPublicView(previous: ToolCallPublicView | undefined, next: Too
 function mergeOptionalToolPreview(previous: ToolPreview | undefined, next: ToolPreview | undefined): ToolPreview | undefined {
   if (previous === undefined) return next;
   if (next === undefined) return previous;
-  return mergeToolPreview(previous, next);
+  return mergeToolPreviewSnapshot(previous, next);
 }
 
 function resolveApprovalSegment(state: TimelineState, event: RunEvent): TimelineState {
@@ -567,6 +567,43 @@ function mergeToolPreview(current: ToolPreview | undefined, delta: ToolPreview):
     ...(delta.stdoutPreview === undefined ? {} : { stdoutPreview: `${current.stdoutPreview ?? ""}${delta.stdoutPreview}` }),
     ...(delta.stderrPreview === undefined ? {} : { stderrPreview: `${current.stderrPreview ?? ""}${delta.stderrPreview}` })
   };
+}
+
+function mergeToolPreviewSnapshot(previous: ToolPreview | undefined, next: ToolPreview): ToolPreview {
+  if (previous === undefined) return next;
+  const content = richerSnapshotString(previous.content, next.content);
+  const path = richerSnapshotString(previous.path, next.path);
+  const stdoutPreview = richerSnapshotString(previous.stdoutPreview, next.stdoutPreview);
+  const stderrPreview = richerSnapshotString(previous.stderrPreview, next.stderrPreview);
+  const summaryItems = mergePreviewSummaryItems(previous.summaryItems, next.summaryItems);
+  return {
+    ...previous,
+    ...next,
+    ...(content === undefined ? {} : { content }),
+    ...(path === undefined ? {} : { path }),
+    ...(stdoutPreview === undefined ? {} : { stdoutPreview }),
+    ...(stderrPreview === undefined ? {} : { stderrPreview }),
+    ...(previous.lineCount === undefined && next.lineCount === undefined ? {} : { lineCount: Math.max(previous.lineCount ?? 0, next.lineCount ?? 0) }),
+    ...(previous.byteSize === undefined && next.byteSize === undefined ? {} : { byteSize: Math.max(previous.byteSize ?? 0, next.byteSize ?? 0) }),
+    ...(previous.truncated === undefined && next.truncated === undefined ? {} : { truncated: previous.truncated === true || next.truncated === true }),
+    ...(summaryItems === undefined ? {} : { summaryItems })
+  };
+}
+
+function richerSnapshotString(previous: string | undefined, next: string | undefined): string | undefined {
+  if (next === undefined) return previous;
+  if (previous === undefined || previous === next) return next;
+  if (next.includes(previous)) return next;
+  if (previous.includes(next)) return previous;
+  return next;
+}
+
+function mergePreviewSummaryItems(previous: ToolPreview["summaryItems"], next: ToolPreview["summaryItems"]): ToolPreview["summaryItems"] {
+  if (next === undefined) return previous;
+  if (previous === undefined) return next;
+  const merged = new Map(previous.map((item) => [item.label, item]));
+  for (const item of next) merged.set(item.label, item);
+  return [...merged.values()];
 }
 
 function isParsedRunEvent(value: ParsedRunEvent): value is RunEvent {
