@@ -45,10 +45,13 @@ Run creation only transmits caller intent. If `agentPackageId` or `agentId` is o
 
 ## Models and reusable connections
 
-Read the model catalog bundled with the connected Waggle runtime, then register an endpoint using a credential reference:
+Model Catalog is discovery metadata; Model Connection is an executable endpoint and credential binding. Frontends should load both in parallel after connecting to Waggle:
 
 ```ts
-const catalog = await client.models.catalog();
+const [catalog, { modelConnections }] = await Promise.all([
+  client.models.catalog(),
+  client.models.connections()
+]);
 
 const connection = await client.models.saveConnection({
   displayName: "Team Z.ai",
@@ -65,11 +68,24 @@ const connection = await client.models.saveConnection({
 await client.projects.createRun(projectId, {
   actorRef: "user:yong",
   input: { task: "Review the project" },
-  modelRequest: { connectionId: connection.id }
+  modelRequest: { connectionId: connection.id, modelId: "glm-5.1" }
 });
+
+await client.models.setConnectionStatus(connection.id, "disabled");
 ```
 
-Persistent connections accept environment or secret-manager references, not raw API keys. Server-to-server callers may continue to use run-scoped `inline_api_key` with `persist: false`.
+`saveConnection` is an upsert: pass the same explicit `id` to replace Connection configuration while preserving its creation time. `setConnectionStatus` only enables or disables, and this release has no delete method. A Catalog provider may have multiple Connections, so UI state must key server rows by `connection.id` rather than deduplicating by `providerId`.
+
+Persistent Connections accept environment references, external secret-manager references, or explicitly supported credentialless modes, not raw API keys. Server-to-server and Electron callers may continue to use run-scoped `inline_api_key` with `persist: false`. The SDK transports that request but does not store or resolve credentials.
+
+For run creation:
+
+- omit `modelRequest` to use the Control Plane default;
+- send `connectionId`, optional `modelId`, and optional settings for a server Connection;
+- never combine `connectionId` with provider, adapter, base URL, or credential fields;
+- keep Catalog-only models disabled until a Connection exists.
+
+Clients connecting to an older Control Plane may receive `404` for the model routes. They should preserve default/device model flows and hide server Catalog/Connection management. Current endpoint semantics, error codes, frontend merge rules, and security limitations are documented in Waggle's `docs/development/model-catalog-connections-requirements.md`.
 
 ## Governed Project files
 
