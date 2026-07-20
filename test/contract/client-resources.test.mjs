@@ -24,6 +24,9 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/doctor"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/doctor"));
   assert.ok(routeKeys.has("GET /waggle/v1/schemas/{schemaName}.json"));
+  assert.ok(routeKeys.has("GET /waggle/v1/model-catalog"));
+  assert.ok(routeKeys.has("POST /waggle/v1/model-connections"));
+  assert.ok(routeKeys.has("PATCH /waggle/v1/model-connections/{connectionId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects:upsert"));
@@ -175,6 +178,11 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.protocol.schema("BusinessEffectProposal");
   await client.traces.get("run_1");
   await client.audits.get("run_1");
+  await client.models.catalog();
+  await client.models.connections();
+  await client.models.connection("mconn_1");
+  await client.models.saveConnection({ displayName: "Team Model", providerId: "zai", providerKind: "openai-chat-completions", scope: { type: "system" }, models: { "glm-5.1": {} }, credential: { type: "env_ref", envKey: "ZAI_API_KEY" } });
+  await client.models.setConnectionStatus("mconn_1", "disabled");
   await client.projects.list();
   await client.projects.create({ displayName: "Sample Project", templateId: "desktop-default", filesystem: { driver: "process_local", placement: "desktop_local", rootRef: "/repo", accessMode: "staged_write", shellMode: "ask" } });
   await client.projects.upsert({ displayName: "Sample Project", externalRef: "sample:project", external: { provider: "sample" }, templateId: "product-provider-default" });
@@ -255,6 +263,11 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/schemas/BusinessEffectProposal.json",
     "GET /waggle/v1/runs/run_1/trace",
     "GET /waggle/v1/runs/run_1/audit",
+    "GET /waggle/v1/model-catalog",
+    "GET /waggle/v1/model-connections",
+    "GET /waggle/v1/model-connections/mconn_1",
+    "POST /waggle/v1/model-connections",
+    "PATCH /waggle/v1/model-connections/mconn_1",
     "GET /waggle/v1/projects",
     "POST /waggle/v1/projects",
     "POST /waggle/v1/projects:upsert",
@@ -318,7 +331,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "POST /waggle/v1/confirmations/proposal_1/decide",
     "POST /waggle/v1/explain/tool-call",
   ]);
-  assert.equal(new URL(calls[7].url).search, "");
+  assert.equal(new URL(calls[12].url).search, "");
   assert.ok(calls.some((call) => new URL(call.url).pathname === "/waggle/v1/projects/project_sample_1/sessions" && new URL(call.url).search === "?includeArchived=true"));
   const directProjectRunBody = JSON.parse(calls.find((call) => new URL(call.url).pathname === "/waggle/v1/runs").body);
   assert.equal(directProjectRunBody.projectId, "project_sample_1");

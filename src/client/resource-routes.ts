@@ -7,6 +7,11 @@ export interface WaggleClientResourceRoute {
 }
 
 export const waggleClientResourceRoutes = [
+  { method: "GET", path: "/waggle/v1/model-catalog", resource: "models.catalog" },
+  { method: "GET", path: "/waggle/v1/model-connections", resource: "models.connections" },
+  { method: "POST", path: "/waggle/v1/model-connections", resource: "models.saveConnection" },
+  { method: "GET", path: "/waggle/v1/model-connections/{connectionId}", resource: "models.connection" },
+  { method: "PATCH", path: "/waggle/v1/model-connections/{connectionId}", resource: "models.setConnectionStatus" },
   { method: "GET", path: "/waggle/v1/health", resource: "health.get" },
   { method: "GET", path: "/waggle/v1/client/bootstrap", resource: "client.bootstrap" },
   { method: "GET", path: "/waggle/v1/client/compatibility", resource: "client.compatibility" },

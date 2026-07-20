@@ -11,6 +11,7 @@ import type {
   ConfirmationResult,
   CapabilityDefinitionsResponse,
   CreateProjectCapabilityBindingRequest,
+  CreateModelConnectionRequest,
   CreateProviderAvailabilityRequest,
   CreateProviderInstallationRequest,
   CreateProjectSessionRequest,
@@ -24,6 +25,9 @@ import type {
   ListProjectSessionsOptions,
   ListProjectsRequest,
   ListProjectsResponse,
+  ModelCatalog,
+  ModelConnection,
+  ModelConnectionsResponse,
   PatchProjectRequest,
   PatchProjectCapabilityBindingRequest,
   PatchProviderAvailabilityRequest,
@@ -217,6 +221,13 @@ export interface WaggleClient {
     contexts(providerId: string): Promise<ProviderContextsResponse>;
     validateContext(context: ContextDefinition | readonly ContextDefinition[]): Promise<ContextDefinitionsValidationResponse>;
   };
+  readonly models: {
+    catalog(): Promise<ModelCatalog>;
+    connections(): Promise<ModelConnectionsResponse>;
+    connection(connectionId: string): Promise<ModelConnection>;
+    saveConnection(request: CreateModelConnectionRequest): Promise<ModelConnection>;
+    setConnectionStatus(connectionId: string, status: "active" | "disabled"): Promise<ModelConnection>;
+  };
   readonly agentPackages: {
     create(packageManifest: JsonObject): Promise<JsonObject>;
     get(packageId: string): Promise<JsonObject>;
@@ -372,6 +383,13 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       tools: (providerId) => get<ProviderToolsResponse>(`/waggle/v1/providers/${encode(providerId)}/tools`),
       contexts: (providerId) => get<ProviderContextsResponse>(`/waggle/v1/providers/${encode(providerId)}/contexts`),
       validateContext: (context) => post<ContextDefinitionsValidationResponse>("/waggle/v1/contexts/validate", { contexts: Array.isArray(context) ? context : [context] }),
+    },
+    models: {
+      catalog: () => get<ModelCatalog>("/waggle/v1/model-catalog"),
+      connections: () => get<ModelConnectionsResponse>("/waggle/v1/model-connections"),
+      connection: (connectionId) => get<ModelConnection>(`/waggle/v1/model-connections/${encode(connectionId)}`),
+      saveConnection: (connectionRequest) => post<ModelConnection>("/waggle/v1/model-connections", connectionRequest),
+      setConnectionStatus: (connectionId, status) => patch<ModelConnection>(`/waggle/v1/model-connections/${encode(connectionId)}`, { status }),
     },
     projects: {
       list: (listOptions) => get<ListProjectsResponse>(`/waggle/v1/projects${projectListQuery(listOptions)}`),

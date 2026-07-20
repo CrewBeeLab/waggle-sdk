@@ -43,6 +43,34 @@ const evidence = await waggle.fetchEvidence(run.runId);
 
 Run creation only transmits caller intent. If `agentPackageId` or `agentId` is omitted, Control Plane resolves the Project/default AgentPackage and package default Agent; the SDK does not fill `sample.assistant` locally.
 
+## Models and reusable connections
+
+Read the model catalog bundled with the connected Waggle runtime, then register an endpoint using a credential reference:
+
+```ts
+const catalog = await client.models.catalog();
+
+const connection = await client.models.saveConnection({
+  displayName: "Team Z.ai",
+  providerId: "zai",
+  providerKind: "openai-chat-completions",
+  scope: { type: "project", projectId },
+  models: { "glm-5.1": { name: "GLM 5.1" } },
+  defaultModelId: "glm-5.1",
+  credential: { type: "env_ref", envKey: "ZAI_API_KEY" },
+  source: "catalog",
+  catalogVersion: catalog.version
+});
+
+await client.projects.createRun(projectId, {
+  actorRef: "user:yong",
+  input: { task: "Review the project" },
+  modelRequest: { connectionId: connection.id }
+});
+```
+
+Persistent connections accept environment or secret-manager references, not raw API keys. Server-to-server callers may continue to use run-scoped `inline_api_key` with `persist: false`.
+
 ## Governed Project files
 
 Browser clients can list and preview files through Workspace Guard without receiving host paths or direct filesystem access:

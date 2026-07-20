@@ -17,19 +17,40 @@ export interface ModelCredentialRef {
 export interface ModelSelection {
   providerId: string;
   model: string;
+  providerKind?: ModelProviderKind;
   baseUrl?: string;
   credentialRef?: ModelCredentialRef;
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 }
 
-export type ModelProviderKind = "openai-responses" | "openai-chat-completions" | "anthropic-messages" | "openai-compatible" | "ollama" | "custom";
+export type ModelProviderKind = "openai-responses" | "openai-chat-completions" | "anthropic-messages" | "google-generative-ai" | "google-vertex" | "bedrock-converse" | "openai-compatible" | "ollama" | "custom";
 
 export interface ModelDefinition {
   name?: string;
+  providerKind?: ModelProviderKind;
+  status?: "stable" | "preview" | "deprecated";
   supportsToolCalling?: boolean;
   supportsReasoning?: boolean;
   supportsVision?: boolean;
   supportsJsonSchema?: boolean;
+  contextWindow?: number;
+  maxOutputTokens?: number;
+}
+
+export interface ModelCatalogProvider {
+  id: string;
+  displayName: string;
+  kind: ModelProviderKind;
+  defaultBaseURL?: string;
+  credentialEnvKeys: readonly string[];
+  models: Readonly<Record<string, ModelDefinition>>;
+}
+
+export interface ModelCatalog {
+  version: string;
+  generatedAt: string;
+  source: { id: string; version: string };
+  providers: readonly ModelCatalogProvider[];
 }
 
 export type ModelCredentialSource = "os_keychain" | "secret_store" | "env" | "run_ephemeral" | "none";
@@ -55,6 +76,51 @@ export interface ModelProviderConfig {
     defaultEnvKey?: string;
     allowInlineInConfig: false;
   };
+}
+
+export type ModelConnectionScope =
+  | { type: "user"; userId: string }
+  | { type: "project"; projectId: string }
+  | { type: "system" };
+
+export type ModelConnectionCredential =
+  | { type: "env_ref"; envKey: string }
+  | { type: "secret_ref"; secretRef: string }
+  | { type: "none" };
+
+export interface ModelConnection {
+  id: string;
+  displayName: string;
+  providerId: string;
+  providerKind: ModelProviderKind;
+  scope: ModelConnectionScope;
+  baseURL?: string;
+  models: Readonly<Record<string, ModelDefinition>>;
+  defaultModelId?: string;
+  credential: ModelConnectionCredential;
+  status: "active" | "disabled";
+  source: "catalog" | "custom";
+  catalogVersion?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateModelConnectionRequest {
+  id?: string;
+  displayName: string;
+  providerId: string;
+  providerKind: ModelProviderKind;
+  scope: ModelConnectionScope;
+  baseURL?: string;
+  models: Readonly<Record<string, ModelDefinition>>;
+  defaultModelId?: string;
+  credential: ModelConnectionCredential;
+  source?: "catalog" | "custom";
+  catalogVersion?: string;
+}
+
+export interface ModelConnectionsResponse {
+  modelConnections: readonly ModelConnection[];
 }
 
 export type ModelProfileScope =
@@ -101,7 +167,9 @@ export interface ModelCredentialRecord {
 }
 
 export interface RunModelRequest {
+  connectionId?: string;
   providerId?: string;
+  providerKind?: ModelProviderKind;
   modelId?: string;
   smallModelId?: string;
   baseUrl?: string;
@@ -121,6 +189,9 @@ export interface RunModelSurface {
   agentPackageId: string;
   actorRef: string;
   providerId: string;
+  providerKind?: ModelProviderKind;
+  connectionId?: string;
+  catalogVersion?: string;
   modelId: string;
   smallModelId?: string;
   baseURLHash?: string;
@@ -445,6 +516,8 @@ export interface ClientBootstrapResponse {
     permissionExplain?: boolean;
     trace?: boolean;
     audit?: boolean;
+    modelCatalog?: boolean;
+    modelConnections?: boolean;
     desktopSidecar?: boolean;
     workerPool?: boolean;
     sandbox?: boolean;
