@@ -50,6 +50,7 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/projects/{projectId}/agent-packages", resource: "projects.agentPackages" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/agent-packages", resource: "projects.bindAgentPackage" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/artifacts", resource: "projects.artifacts" },
+  { method: "GET", path: "/waggle/v1/projects/{projectId}/artifacts/{artifactId}/content", resource: "projects.artifactContent" },
   { method: "POST", path: "/waggle/v1/projects/{projectId}/sessions", resource: "projects.createSession" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/sessions", resource: "projects.listSessions" },
   { method: "GET", path: "/waggle/v1/projects/{projectId}/sessions/{sessionId}", resource: "projects.getSession" },

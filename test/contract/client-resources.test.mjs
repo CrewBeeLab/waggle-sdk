@@ -37,6 +37,7 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/agent-packages"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/artifacts"));
+  assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/artifacts/{artifactId}/content"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/files"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/files/content"));
   assert.ok(routeKeys.has("POST /waggle/v1/projects/{projectId}/sessions"));
@@ -115,6 +116,49 @@ test("SDK active task client exposes stable snapshot pagination", async () => {
   assert.equal(new URL(calls[0]).searchParams.get("actorRef"), "user:sample");
   assert.equal(new URL(calls[0]).searchParams.has("cursor"), false);
   assert.equal(new URL(calls[1]).searchParams.get("cursor"), "cursor_1");
+});
+
+test("SDK artifact client exposes stable pages and bounded content options", async () => {
+  const calls = [];
+  const fetch = async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    if (parsed.pathname.endsWith("/content")) {
+      return jsonResponse({
+        projectId: "project_1",
+        artifactId: "artifact_1",
+        displayName: "Report",
+        kind: "document",
+        mediaType: "text/markdown",
+        revision: 1,
+        purpose: "download",
+        encoding: "base64",
+        content: "T0s=",
+        contentHash: "sha256:test",
+        range: { offset: 2, endOffset: 3, length: 2, totalBytes: 4, truncated: false },
+        contentDisposition: { type: "attachment", filename: "Report" },
+        security: { rendering: "download_only", activeContent: "blocked", scripts: "blocked", externalResources: "blocked" }
+      });
+    }
+    const cursor = parsed.searchParams.get("cursor");
+    return jsonResponse(cursor === null
+      ? { projectId: "project_1", artifacts: [{ artifactId: "artifact_1" }], truncated: true, nextCursor: "next_1" }
+      : { projectId: "project_1", artifacts: [{ artifactId: "artifact_2" }], truncated: false });
+  };
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+  const pages = [];
+  for await (const page of client.projects.artifactPages("project_1", { actorRef: "user:sample", limit: 1 })) pages.push(page);
+  const content = await client.projects.artifactContent("project_1", "artifact_1", { actorRef: "user:sample", purpose: "download", offset: 2, maxBytes: 2 });
+
+  assert.deepEqual(pages.map((page) => page.artifacts[0].artifactId), ["artifact_1", "artifact_2"]);
+  assert.equal(calls[0].searchParams.get("actorRef"), "user:sample");
+  assert.equal(calls[0].searchParams.get("limit"), "1");
+  assert.equal(calls[1].searchParams.get("cursor"), "next_1");
+  assert.equal(calls[2].pathname, "/waggle/v1/projects/project_1/artifacts/artifact_1/content");
+  assert.equal(calls[2].searchParams.get("purpose"), "download");
+  assert.equal(calls[2].searchParams.get("offset"), "2");
+  assert.equal(calls[2].searchParams.get("maxBytes"), "2");
+  assert.equal(content.contentDisposition.type, "attachment");
 });
 
 test("SDK compatibility metadata is concrete and client can evaluate server compatibility", async () => {

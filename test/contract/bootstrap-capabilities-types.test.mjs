@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-test("published bootstrap capabilities expose optional attention and active-task flags", () => {
+test("published bootstrap capabilities expose optional task and artifact flags", () => {
   const tsc = fileURLToPath(new URL("../../node_modules/typescript/bin/tsc", import.meta.url));
   const fixture = fileURLToPath(new URL("./fixtures/bootstrap-capabilities.ts", import.meta.url));
   const result = spawnSync(process.execPath, [

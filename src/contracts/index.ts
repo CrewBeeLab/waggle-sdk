@@ -608,6 +608,11 @@ export interface ClientBootstrapResponse {
     sandbox?: boolean;
     taskAttentionFeed?: boolean;
     activeTaskSnapshot?: boolean;
+    artifactCenter?: boolean;
+    artifactContent?: boolean;
+    artifactDownload?: boolean;
+    artifactRichPreview?: boolean;
+    artifactExport?: boolean;
   };
   defaults?: JsonObject;
 }
@@ -906,6 +911,20 @@ export interface ProjectFileContentOptions {
   maxBytes?: number;
 }
 
+export interface ProjectArtifactsOptions {
+  /** Optional narrowing hint; server authentication remains authoritative. */
+  actorRef?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface ProjectArtifactContentOptions {
+  actorRef: string;
+  purpose?: "preview" | "download";
+  offset?: number;
+  maxBytes?: number;
+}
+
 export type PublicProjectWorkspaceClassification = "local_folder" | "managed_workspace" | "product_workspace" | "unavailable";
 
 export interface PublicProjectWorkspaceSummary {
@@ -924,12 +943,44 @@ export interface PublicProjectView {
   updatedAt: string;
 }
 
+export type ProjectArtifactKind = "document" | "data" | "image" | "archive" | "binary" | "unknown";
+export type ProjectArtifactStatus = "available" | "missing" | "unavailable";
+
 export interface ProjectArtifactView {
   artifactId: string;
   projectId: string;
   runId: string;
   toolCallId: string;
   path: string;
+  displayName: string;
+  kind: ProjectArtifactKind;
+  mediaType?: string;
+  sizeBytes?: number;
+  revision: number;
+  status: ProjectArtifactStatus;
+  preview: {
+    mode: "safe_text" | "download_only" | "unavailable";
+    maxBytes?: number;
+    activeContent: "blocked";
+    scripts: "blocked";
+    externalResources: "blocked";
+  };
+  download: {
+    available: boolean;
+    maxChunkBytes: number;
+  };
+  provenance: {
+    agentPackage?: PackageRef & { displayName?: string; agentId?: string };
+    runSummary: {
+      status: AgentRunStatus;
+      createdAt: string;
+      completedAt?: string;
+    };
+    runRef: { runId: string };
+    toolCallRef: { runId: string; toolCallId: string };
+    evidenceRef: { runId: string; artifactId: string };
+    diffRef?: { runId: string; diffId: string };
+  };
   packageRef?: PackageRef;
   contentHash?: string;
   createdAt: string;
@@ -938,6 +989,39 @@ export interface ProjectArtifactView {
 export interface ProjectArtifactsResponse {
   projectId: string;
   artifacts: readonly ProjectArtifactView[];
+  truncated: boolean;
+  nextCursor?: string;
+}
+
+export interface ProjectArtifactContentResponse {
+  projectId: string;
+  artifactId: string;
+  displayName: string;
+  kind: ProjectArtifactKind;
+  mediaType: string;
+  revision: number;
+  purpose: "preview" | "download";
+  encoding: "base64";
+  content: string;
+  contentHash: string;
+  range: {
+    offset: number;
+    endOffset: number;
+    length: number;
+    totalBytes: number;
+    truncated: boolean;
+    nextOffset?: number;
+  };
+  contentDisposition: {
+    type: "inline" | "attachment";
+    filename: string;
+  };
+  security: {
+    rendering: "text_only" | "download_only";
+    activeContent: "blocked";
+    scripts: "blocked";
+    externalResources: "blocked";
+  };
 }
 
 export interface ListProjectsResponse {

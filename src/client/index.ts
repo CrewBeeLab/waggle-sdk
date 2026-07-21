@@ -46,6 +46,9 @@ import type {
   ProviderInstallationsResponse,
   ProviderToolsResponse,
   ProjectArtifactsResponse,
+  ProjectArtifactsOptions,
+  ProjectArtifactContentOptions,
+  ProjectArtifactContentResponse,
   ProjectFileContentOptions,
   ProjectFileContentResponse,
   ProjectFilesOptions,
@@ -200,7 +203,9 @@ export interface WaggleClient {
     verifyFilesystem(projectId: string, request?: CreateProjectRequest["filesystem"]): Promise<ProjectFilesystemVerificationResponse>;
     agentPackages(projectId: string): Promise<JsonObject>;
     bindAgentPackage(projectId: string, request: CreateProjectAgentPackageBindingRequest): Promise<ProjectAgentPackageBindingResponse>;
-    artifacts(projectId: string): Promise<ProjectArtifactsResponse>;
+    artifacts(projectId: string, options?: ProjectArtifactsOptions): Promise<ProjectArtifactsResponse>;
+    artifactPages(projectId: string, options?: ProjectArtifactsOptions): AsyncIterable<ProjectArtifactsResponse>;
+    artifactContent(projectId: string, artifactId: string, options: ProjectArtifactContentOptions): Promise<ProjectArtifactContentResponse>;
     createSession(projectId: string, request: CreateProjectSessionRequest): Promise<JsonObject>;
     listSessions(projectId: string, options?: ListProjectSessionsOptions): Promise<ProjectSessionsResponse>;
     getSession(projectId: string, sessionId: string): Promise<JsonObject>;
@@ -442,7 +447,9 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       verifyFilesystem: (projectId, filesystemRequest) => post<ProjectFilesystemVerificationResponse>(`/waggle/v1/projects/${encode(projectId)}/filesystem/verify`, filesystemRequest ?? {}),
       agentPackages: (projectId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`),
       bindAgentPackage: (projectId, bindingRequest) => post<ProjectAgentPackageBindingResponse>(`/waggle/v1/projects/${encode(projectId)}/agent-packages`, bindingRequest),
-      artifacts: (projectId) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts`),
+      artifacts: (projectId, artifactOptions) => get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts${projectArtifactsQuery(artifactOptions)}`),
+      artifactPages: (projectId, artifactOptions) => listProjectArtifactPages(get, projectId, artifactOptions),
+      artifactContent: (projectId, artifactId, artifactOptions) => get<ProjectArtifactContentResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts/${encode(artifactId)}/content${projectArtifactContentQuery(artifactOptions)}`),
       createSession: (projectId, sessionRequest) => post<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions`, sessionRequest),
       listSessions: (projectId, options) => get<ProjectSessionsResponse>(`/waggle/v1/projects/${encode(projectId)}/sessions${projectSessionsQuery(options)}`),
       getSession: (projectId, sessionId) => get<JsonObject>(`/waggle/v1/projects/${encode(projectId)}/sessions/${encode(sessionId)}`),
@@ -669,6 +676,46 @@ function projectFileContentQuery(options: ProjectFileContentOptions): string {
   if (options.endLine !== undefined) query.set("endLine", String(options.endLine));
   if (options.maxBytes !== undefined) query.set("maxBytes", String(options.maxBytes));
   return `?${query.toString()}`;
+}
+
+function projectArtifactsQuery(options: ProjectArtifactsOptions | undefined): string {
+  if (options === undefined) return "";
+  const query = new URLSearchParams();
+  if (options.actorRef !== undefined) query.set("actorRef", options.actorRef);
+  if (options.limit !== undefined) query.set("limit", String(options.limit));
+  if (options.cursor !== undefined) query.set("cursor", options.cursor);
+  const value = query.toString();
+  return value.length === 0 ? "" : `?${value}`;
+}
+
+function projectArtifactContentQuery(options: ProjectArtifactContentOptions): string {
+  const query = new URLSearchParams({ actorRef: options.actorRef });
+  if (options.purpose !== undefined) query.set("purpose", options.purpose);
+  if (options.offset !== undefined) query.set("offset", String(options.offset));
+  if (options.maxBytes !== undefined) query.set("maxBytes", String(options.maxBytes));
+  return `?${query.toString()}`;
+}
+
+async function* listProjectArtifactPages(
+  get: <TResponse>(path: string) => Promise<TResponse>,
+  projectId: string,
+  options: ProjectArtifactsOptions = {}
+): AsyncIterable<ProjectArtifactsResponse> {
+  let cursor = options.cursor;
+  const seenCursors = new Set<string>();
+  while (true) {
+    const response = await get<ProjectArtifactsResponse>(`/waggle/v1/projects/${encode(projectId)}/artifacts${projectArtifactsQuery({ ...options, ...(cursor === undefined ? {} : { cursor }) })}`);
+    if (!isRecord(response) || !Array.isArray(response.artifacts) || typeof response.truncated !== "boolean") {
+      throw new WaggleValidationError("Waggle artifact list response is invalid.", { status: 0, responseBody: response });
+    }
+    yield response;
+    if (!response.truncated) return;
+    if (typeof response.nextCursor !== "string" || response.nextCursor.length === 0 || response.nextCursor === cursor || seenCursors.has(response.nextCursor)) {
+      throw new WaggleValidationError("Waggle artifact pagination did not advance its cursor.", { status: 0, responseBody: response });
+    }
+    seenCursors.add(response.nextCursor);
+    cursor = response.nextCursor;
+  }
 }
 
 function providerAvailabilityQuery(options: { readonly scopeType?: string; readonly scopeRef?: string } | undefined): string {

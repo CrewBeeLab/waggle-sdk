@@ -63,6 +63,7 @@ export const schemaRegistry = {
   capabilityDefinitions: { contract: "CapabilityDefinitionsResponse", schemaName: "CapabilityDefinitionsResponse" },
   projectArtifact: { contract: "ProjectArtifactView", schemaName: "ProjectArtifactView" },
   projectArtifacts: { contract: "ProjectArtifactsResponse", schemaName: "ProjectArtifactsResponse" },
+  projectArtifactContent: { contract: "ProjectArtifactContentResponse", schemaName: "ProjectArtifactContentResponse" },
   projectSession: { contract: "PublicProjectSessionView", schemaName: "PublicProjectSessionView" },
   projectSessions: { contract: "ProjectSessionsResponse", schemaName: "ProjectSessionsResponse" },
   projectRunRequest: { contract: "CreateProjectRunRequest", schemaName: "CreateProjectRunRequest" },
