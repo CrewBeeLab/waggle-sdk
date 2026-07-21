@@ -606,6 +606,8 @@ export interface ClientBootstrapResponse {
     desktopSidecar?: boolean;
     workerPool?: boolean;
     sandbox?: boolean;
+    taskAttentionFeed?: boolean;
+    activeTaskSnapshot?: boolean;
   };
   defaults?: JsonObject;
 }
