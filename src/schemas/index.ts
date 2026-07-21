@@ -1,4 +1,6 @@
 export const schemaRegistry = {
+  activeTaskItem: { contract: "ActiveTaskItem", schemaName: "ActiveTaskItem" },
+  activeTaskSnapshot: { contract: "ActiveTaskSnapshotResponse", schemaName: "ActiveTaskSnapshotResponse" },
   taskAttentionItem: { contract: "TaskAttentionItem", schemaName: "TaskAttentionItem" },
   taskAttentionFeed: { contract: "TaskAttentionFeedResponse", schemaName: "TaskAttentionFeedResponse" },
   productIntegration: { contract: "ProductIntegrationManifest", schemaName: "ProductIntegrationManifest" },

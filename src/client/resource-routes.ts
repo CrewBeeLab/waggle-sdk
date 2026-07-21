@@ -7,6 +7,7 @@ export interface WaggleClientResourceRoute {
 }
 
 export const waggleClientResourceRoutes = [
+  { method: "GET", path: "/waggle/v1/active-tasks", resource: "activeTasks.list" },
   { method: "GET", path: "/waggle/v1/attention", resource: "attention.list" },
   { method: "GET", path: "/waggle/v1/model-catalog", resource: "models.catalog" },
   { method: "GET", path: "/waggle/v1/model-connections", resource: "models.connections" },

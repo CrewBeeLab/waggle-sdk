@@ -21,6 +21,7 @@ import {
 test("SDK client publishes resource route metadata for drift checks", () => {
   const routeKeys = new Set(waggleClientResourceRoutes.map((route) => `${route.method} ${route.path}`));
   assert.ok(routeKeys.has("GET /waggle/v1/compatibility"));
+  assert.ok(routeKeys.has("GET /waggle/v1/active-tasks"));
   assert.ok(routeKeys.has("GET /waggle/v1/attention"));
   assert.ok(routeKeys.has("GET /waggle/v1/doctor"));
   assert.ok(routeKeys.has("GET /waggle/v1/projects/{projectId}/doctor"));
@@ -93,6 +94,27 @@ test("SDK attention client exposes bounded list and cursor pagination", async ()
   assert.equal(new URL(calls[0]).searchParams.get("actorRef"), "user:sample");
   assert.equal(new URL(calls[0]).searchParams.has("afterCursor"), false);
   assert.equal(new URL(calls[1]).searchParams.get("afterCursor"), "cursor_1");
+});
+
+test("SDK active task client exposes stable snapshot pagination", async () => {
+  const calls = [];
+  const responses = [
+    { items: [{ projectId: "project_1", sessionId: "session_1", runId: "run_1", status: "running", updatedAt: "2026-07-22T01:00:00.000Z", requiresAction: false, eventSequence: 12 }], snapshotAt: "2026-07-22T02:00:00.000Z", nextCursor: "cursor_1", hasMore: true },
+    { items: [{ projectId: "project_2", sessionId: "session_2", runId: "run_2", status: "waiting_confirmation", updatedAt: "2026-07-22T01:30:00.000Z", requiresAction: true, eventSequence: 20 }], snapshotAt: "2026-07-22T02:00:00.000Z", hasMore: false }
+  ];
+  const fetch = async (url) => {
+    calls.push(String(url));
+    return jsonResponse(responses.shift(), 200);
+  };
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+  const pages = [];
+  for await (const page of client.activeTasks.pages({ limit: 1, actorRef: "user:sample" })) pages.push(page);
+
+  assert.deepEqual(pages.map((page) => page.items[0].runId), ["run_1", "run_2"]);
+  assert.equal(new URL(calls[0]).searchParams.get("limit"), "1");
+  assert.equal(new URL(calls[0]).searchParams.get("actorRef"), "user:sample");
+  assert.equal(new URL(calls[0]).searchParams.has("cursor"), false);
+  assert.equal(new URL(calls[1]).searchParams.get("cursor"), "cursor_1");
 });
 
 test("SDK compatibility metadata is concrete and client can evaluate server compatibility", async () => {

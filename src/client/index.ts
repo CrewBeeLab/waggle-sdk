@@ -1,4 +1,5 @@
 import type {
+  ActiveTaskSnapshotResponse,
   AgentPackageVersionSource,
   AgentPackageVersion,
   AgentRunResponse,
@@ -146,11 +147,22 @@ export interface TaskAttentionFeedOptions {
   readonly actorRef?: string;
 }
 
+export interface ActiveTaskSnapshotOptions {
+  readonly cursor?: string;
+  readonly limit?: number;
+  /** Optional narrowing hint; server authentication remains authoritative. */
+  readonly actorRef?: string;
+}
+
 export interface WaggleClient {
   readonly client: { bootstrap(): Promise<ClientBootstrapResponse>; compatibility(): Promise<ClientCompatibilityResponse> };
   readonly doctor: { get(): Promise<JsonObject>; project(projectId: string): Promise<JsonObject> };
   readonly callbacks: { listDeliveries(): Promise<CallbackDeliveriesResponse>; deliverNext(): Promise<CallbackDeliveryResult> };
   readonly health: { get(): Promise<JsonObject> };
+  readonly activeTasks: {
+    list(options?: ActiveTaskSnapshotOptions): Promise<ActiveTaskSnapshotResponse>;
+    pages(options?: ActiveTaskSnapshotOptions): AsyncIterable<ActiveTaskSnapshotResponse>;
+  };
   readonly attention: {
     list(options?: TaskAttentionFeedOptions): Promise<TaskAttentionFeedResponse>;
     pages(options?: TaskAttentionFeedOptions): AsyncIterable<TaskAttentionFeedResponse>;
@@ -339,6 +351,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       deliverNext: () => post<CallbackDeliveryResult>("/waggle/v1/callback-deliveries/deliver-next"),
     },
     health: { get: () => get<JsonObject>("/waggle/v1/health") },
+    activeTasks: {
+      list: (activeTaskOptions) => get<ActiveTaskSnapshotResponse>(`/waggle/v1/active-tasks${activeTaskSnapshotQuery(activeTaskOptions)}`),
+      pages: (activeTaskOptions) => listActiveTaskPages(get, activeTaskOptions)
+    },
     attention: {
       list: (attentionOptions) => get<TaskAttentionFeedResponse>(`/waggle/v1/attention${attentionFeedQuery(attentionOptions)}`),
       pages: (attentionOptions) => listAttentionPages(get, attentionOptions)
@@ -578,6 +594,37 @@ async function* listAttentionPages(
     seenCursors.add(response.nextCursor);
     afterCursor = response.nextCursor;
   }
+}
+
+async function* listActiveTaskPages(
+  get: <TResponse>(path: string) => Promise<TResponse>,
+  options: ActiveTaskSnapshotOptions = {}
+): AsyncIterable<ActiveTaskSnapshotResponse> {
+  let cursor = options.cursor;
+  const seenCursors = new Set<string>();
+  while (true) {
+    const response = await get<ActiveTaskSnapshotResponse>(`/waggle/v1/active-tasks${activeTaskSnapshotQuery({ ...options, ...(cursor === undefined ? {} : { cursor }) })}`);
+    if (!isRecord(response) || !Array.isArray(response.items) || typeof response.snapshotAt !== "string" || typeof response.hasMore !== "boolean") {
+      throw new WaggleValidationError("Waggle active task snapshot response is invalid.", { status: 0, responseBody: response });
+    }
+    yield response;
+    if (!response.hasMore) return;
+    if (typeof response.nextCursor !== "string" || response.nextCursor.length === 0 || response.nextCursor === cursor || seenCursors.has(response.nextCursor)) {
+      throw new WaggleValidationError("Waggle active task snapshot pagination did not advance its cursor.", { status: 0, responseBody: response });
+    }
+    seenCursors.add(response.nextCursor);
+    cursor = response.nextCursor;
+  }
+}
+
+function activeTaskSnapshotQuery(options: ActiveTaskSnapshotOptions | undefined): string {
+  if (options === undefined) return "";
+  const params = new URLSearchParams();
+  if (options.cursor !== undefined) params.set("cursor", options.cursor);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.actorRef !== undefined) params.set("actorRef", options.actorRef);
+  const query = params.toString();
+  return query.length === 0 ? "" : `?${query}`;
 }
 
 function attentionFeedQuery(options: TaskAttentionFeedOptions | undefined): string {

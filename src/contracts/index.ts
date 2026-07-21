@@ -1,6 +1,25 @@
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
+export type ActiveTaskStatus = "queued" | "starting" | "running" | "waiting_confirmation";
+
+export interface ActiveTaskItem {
+  readonly projectId: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly status: ActiveTaskStatus;
+  readonly updatedAt: string;
+  readonly requiresAction: boolean;
+  readonly eventSequence: number;
+}
+
+export interface ActiveTaskSnapshotResponse {
+  readonly items: readonly ActiveTaskItem[];
+  readonly snapshotAt: string;
+  readonly nextCursor?: string;
+  readonly hasMore: boolean;
+}
+
 export type TaskAttentionKind = "approval_required" | "completed" | "failed" | "cancelled" | "expired";
 export type TaskAttentionStatus = "pending" | "resolved" | "succeeded" | "failed" | "cancelled" | "expired";
 
