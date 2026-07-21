@@ -1,5 +1,5 @@
 export { createWaggleClient } from "./client/index.js";
-export type { WaggleClient, WaggleClientOptions } from "./client/index.js";
+export type { TaskAttentionFeedOptions, WaggleClient, WaggleClientOptions } from "./client/index.js";
 export * from "./contracts/index.js";
 export * from "./doctor/index.js";
 export * from "./events/index.js";

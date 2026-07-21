@@ -75,6 +75,7 @@ import type {
   SessionProviderProfile,
   ReleaseAgentPackageRequest,
   RunPermissionBoundaryView,
+  TaskAttentionFeedResponse,
   ToolCallPublicView,
   ToolDefinition
 } from "../contracts/index.js";
@@ -138,11 +139,22 @@ export interface RunEventStreamPathOptions extends RunEventsOptions {
   readonly eventName?: "typed" | "legacy";
 }
 
+export interface TaskAttentionFeedOptions {
+  readonly afterCursor?: string;
+  readonly limit?: number;
+  /** Optional narrowing hint; server authentication remains authoritative. */
+  readonly actorRef?: string;
+}
+
 export interface WaggleClient {
   readonly client: { bootstrap(): Promise<ClientBootstrapResponse>; compatibility(): Promise<ClientCompatibilityResponse> };
   readonly doctor: { get(): Promise<JsonObject>; project(projectId: string): Promise<JsonObject> };
   readonly callbacks: { listDeliveries(): Promise<CallbackDeliveriesResponse>; deliverNext(): Promise<CallbackDeliveryResult> };
   readonly health: { get(): Promise<JsonObject> };
+  readonly attention: {
+    list(options?: TaskAttentionFeedOptions): Promise<TaskAttentionFeedResponse>;
+    pages(options?: TaskAttentionFeedOptions): AsyncIterable<TaskAttentionFeedResponse>;
+  };
   readonly compatibility: { get(): Promise<WaggleCompatibilityResponse>; check(options?: WaggleCompatibilityCheckOptions): Promise<WaggleCompatibilityCheckResult> };
   readonly protocol: { get(): Promise<JsonObject>; openapi(): Promise<JsonObject>; schema(name: string): Promise<JsonObject> };
   readonly templates: {
@@ -327,6 +339,10 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       deliverNext: () => post<CallbackDeliveryResult>("/waggle/v1/callback-deliveries/deliver-next"),
     },
     health: { get: () => get<JsonObject>("/waggle/v1/health") },
+    attention: {
+      list: (attentionOptions) => get<TaskAttentionFeedResponse>(`/waggle/v1/attention${attentionFeedQuery(attentionOptions)}`),
+      pages: (attentionOptions) => listAttentionPages(get, attentionOptions)
+    },
     compatibility: {
       get: () => get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"),
       check: async (checkOptions) => evaluateCompatibility(await get<WaggleCompatibilityResponse>("/waggle/v1/compatibility"), checkOptions),
@@ -539,6 +555,37 @@ function runEventsQuery(options: RunEventStreamPathOptions | undefined): string 
   if (options.visibility !== undefined) params.set("visibility", options.visibility);
   if (options.includeDeveloperEvents === true) params.set("includeDeveloperEvents", "true");
   if (options.eventName !== undefined) params.set("eventName", options.eventName);
+  const query = params.toString();
+  return query.length === 0 ? "" : `?${query}`;
+}
+
+async function* listAttentionPages(
+  get: <TResponse>(path: string) => Promise<TResponse>,
+  options: TaskAttentionFeedOptions = {}
+): AsyncIterable<TaskAttentionFeedResponse> {
+  let afterCursor = options.afterCursor;
+  const seenCursors = new Set<string>();
+  while (true) {
+    const response = await get<TaskAttentionFeedResponse>(`/waggle/v1/attention${attentionFeedQuery({ ...options, ...(afterCursor === undefined ? {} : { afterCursor }) })}`);
+    if (!isRecord(response) || !Array.isArray(response.items) || typeof response.hasMore !== "boolean" || !isRecord(response.retention)) {
+      throw new WaggleValidationError("Waggle attention feed response is invalid.", { status: 0, responseBody: response });
+    }
+    yield response;
+    if (!response.hasMore) return;
+    if (typeof response.nextCursor !== "string" || response.nextCursor.length === 0 || response.nextCursor === afterCursor || seenCursors.has(response.nextCursor)) {
+      throw new WaggleValidationError("Waggle attention feed pagination did not advance its cursor.", { status: 0, responseBody: response });
+    }
+    seenCursors.add(response.nextCursor);
+    afterCursor = response.nextCursor;
+  }
+}
+
+function attentionFeedQuery(options: TaskAttentionFeedOptions | undefined): string {
+  if (options === undefined) return "";
+  const params = new URLSearchParams();
+  if (options.afterCursor !== undefined) params.set("afterCursor", options.afterCursor);
+  if (options.limit !== undefined) params.set("limit", String(options.limit));
+  if (options.actorRef !== undefined) params.set("actorRef", options.actorRef);
   const query = params.toString();
   return query.length === 0 ? "" : `?${query}`;
 }

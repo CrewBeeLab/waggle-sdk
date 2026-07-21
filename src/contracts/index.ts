@@ -1,6 +1,33 @@
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 export type JsonObject = { [key: string]: JsonValue };
 
+export type TaskAttentionKind = "approval_required" | "completed" | "failed" | "cancelled" | "expired";
+export type TaskAttentionStatus = "pending" | "resolved" | "succeeded" | "failed" | "cancelled" | "expired";
+
+export interface TaskAttentionItem {
+  readonly id: string;
+  readonly cursor: string;
+  readonly projectId: string;
+  readonly sessionId: string;
+  readonly runId: string;
+  readonly kind: TaskAttentionKind;
+  readonly occurredAt: string;
+  readonly requiresAction: boolean;
+  readonly title: string;
+  readonly status: TaskAttentionStatus;
+}
+
+export interface TaskAttentionFeedResponse {
+  readonly items: readonly TaskAttentionItem[];
+  readonly nextCursor?: string;
+  readonly hasMore: boolean;
+  readonly retention: {
+    readonly mode: "source_event_history";
+    readonly earliestCursor?: string;
+    readonly latestCursor?: string;
+  };
+}
+
 export interface PackageRef {
   id: string;
   version: string;
