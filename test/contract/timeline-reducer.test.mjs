@@ -146,6 +146,32 @@ test("TimelineReducer links diff and approval segments", () => {
   assert.equal(state.segmentsById["approval:conf_1"].toolCallId, "tool_patch");
 });
 
+test("TimelineReducer preserves stable public run failure fields", () => {
+  const state = [event(9, "run.failed", {
+    code: "model_provider_quota_exhausted",
+    category: "quota",
+    message: "The model provider quota is exhausted.",
+    reason: "The model provider quota is exhausted.",
+    retryable: false,
+    upstreamStatus: 429,
+    providerCode: "1113"
+  })].reduce(reduceTimelineEvent, createTimelineState("run_1"));
+
+  assert.deepEqual(state.segmentsById["error:9"], {
+    id: "error:9",
+    kind: "error",
+    runId: "run_1",
+    sequence: 9,
+    timestamp: "2026-06-05T00:00:00.009Z",
+    message: "The model provider quota is exhausted.",
+    code: "model_provider_quota_exhausted",
+    category: "quota",
+    retryable: false,
+    upstreamStatus: 429,
+    providerCode: "1113"
+  });
+});
+
 test("AssistantTextStreamBuffer batches short CJK deltas", () => {
   const buffer = new AssistantTextStreamBuffer({ minCharsCjk: 4, maxDelayMs: 1000 });
   buffer.append("你");

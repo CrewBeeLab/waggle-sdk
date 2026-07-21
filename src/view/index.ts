@@ -115,6 +115,11 @@ export interface ArtifactSegment extends TimelineSegmentBase {
 export interface ErrorSegment extends TimelineSegmentBase {
   readonly kind: "error";
   readonly message: string;
+  readonly code?: string;
+  readonly category?: string;
+  readonly retryable?: boolean;
+  readonly upstreamStatus?: number;
+  readonly providerCode?: string;
 }
 
 export interface SystemNoteSegment extends TimelineSegmentBase {
@@ -452,7 +457,24 @@ function artifactSegment(event: RunEvent): ArtifactSegment {
 }
 
 function errorSegment(event: RunEvent): ErrorSegment {
-  return { id: `error:${event.sequence}`, kind: "error", runId: event.runId, sequence: event.sequence, ...(event.timestamp === undefined ? {} : { timestamp: event.timestamp }), message: readString(event.payload, "message") ?? readString(event.payload, "reason") ?? "Run failed" };
+  const code = readString(event.payload, "code");
+  const category = readString(event.payload, "category");
+  const retryable = readBoolean(event.payload, "retryable");
+  const upstreamStatus = readNumber(event.payload, "upstreamStatus");
+  const providerCode = readString(event.payload, "providerCode");
+  return {
+    id: `error:${event.sequence}`,
+    kind: "error",
+    runId: event.runId,
+    sequence: event.sequence,
+    ...(event.timestamp === undefined ? {} : { timestamp: event.timestamp }),
+    message: readString(event.payload, "message") ?? readString(event.payload, "reason") ?? "Run failed",
+    ...(code === undefined ? {} : { code }),
+    ...(category === undefined ? {} : { category }),
+    ...(retryable === undefined ? {} : { retryable }),
+    ...(upstreamStatus === undefined ? {} : { upstreamStatus }),
+    ...(providerCode === undefined ? {} : { providerCode })
+  };
 }
 
 function upsertSegment<TSegment extends TimelineSegment>(state: TimelineState, segment: TSegment): TimelineState {
@@ -632,6 +654,12 @@ function readNumber(value: unknown, key: string): number | undefined {
   if (!isRecord(value)) return undefined;
   const found = value[key];
   return typeof found === "number" ? found : undefined;
+}
+
+function readBoolean(value: unknown, key: string): boolean | undefined {
+  if (!isRecord(value)) return undefined;
+  const found = value[key];
+  return typeof found === "boolean" ? found : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -23,6 +23,35 @@ export interface ModelSelection {
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 }
 
+export type ModelRuntimeFailureCategory = "connection" | "authentication" | "rate_limit" | "quota" | "timeout" | "invalid_response" | "adapter";
+
+export type ModelRuntimeFailureCode =
+  | "model_provider_connection_failed"
+  | "model_provider_authentication_failed"
+  | "model_provider_rate_limited"
+  | "model_provider_quota_exhausted"
+  | "model_provider_timeout"
+  | "model_provider_invalid_response"
+  | "model_adapter_failed";
+
+export interface ModelRuntimeFailure {
+  readonly code: ModelRuntimeFailureCode;
+  readonly category: ModelRuntimeFailureCategory;
+  readonly message: string;
+  readonly retryable: boolean;
+  readonly upstreamStatus?: number;
+  readonly providerCode?: string;
+}
+
+export interface AgentRunFailure {
+  readonly code: string;
+  readonly category: ModelRuntimeFailureCategory | "runtime" | "cancelled" | "expired";
+  readonly reason: string;
+  readonly retryable: boolean;
+  readonly upstreamStatus?: number;
+  readonly providerCode?: string;
+}
+
 export type ModelProviderKind = "openai-responses" | "openai-chat-completions" | "anthropic-messages" | "google-generative-ai" | "google-vertex" | "bedrock-converse" | "openai-compatible" | "ollama" | "custom";
 
 export interface ModelDefinition {
@@ -462,6 +491,16 @@ export type AgentRunStatus =
   | "failed"
   | "cancelled"
   | "expired";
+
+export interface RunFailedPayload extends JsonObject {
+  readonly code: string;
+  readonly category: ModelRuntimeFailureCategory | "runtime";
+  readonly message: string;
+  readonly reason: string;
+  readonly retryable: boolean;
+  readonly upstreamStatus?: number;
+  readonly providerCode?: string;
+}
 
 export interface RunTraceEvent {
   id: string;
@@ -1341,7 +1380,7 @@ export interface AgentRunRecord {
   completedAt?: string;
   createdAt: string;
   updatedAt?: string;
-  failure?: JsonObject;
+  failure?: AgentRunFailure;
   resultSummary?: JsonObject;
   metadata?: JsonObject;
 }
