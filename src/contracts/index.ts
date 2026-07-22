@@ -69,7 +69,7 @@ export interface ModelSelection {
   thinkingLevel?: "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 }
 
-export type ModelRuntimeFailureCategory = "connection" | "authentication" | "rate_limit" | "quota" | "timeout" | "invalid_response" | "adapter";
+export type ModelRuntimeFailureCategory = "connection" | "authentication" | "rate_limit" | "quota" | "timeout" | "output_limit" | "invalid_response" | "adapter";
 
 export type ModelRuntimeFailureCode =
   | "model_provider_connection_failed"
@@ -77,6 +77,7 @@ export type ModelRuntimeFailureCode =
   | "model_provider_rate_limited"
   | "model_provider_quota_exhausted"
   | "model_provider_timeout"
+  | "model_output_limit_reached"
   | "model_provider_invalid_response"
   | "model_adapter_failed";
 
@@ -295,6 +296,7 @@ export interface ResolvedRuntimeModelSelection extends ModelSelection {
   source: "waggle_default" | "run_request" | "run_model_surface" | "agent_package_default";
   runModelSurfaceId?: string;
   smallModel?: string;
+  settings?: ModelSettings;
   rawProviderKeysAvailableToRunner: false;
 }
 
