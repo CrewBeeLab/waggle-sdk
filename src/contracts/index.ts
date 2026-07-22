@@ -632,6 +632,7 @@ export interface ClientBootstrapResponse {
     workerPool?: boolean;
     sandbox?: boolean;
     taskAttentionFeed?: boolean;
+    governedRunEvidence?: { version: "v1"; maximumPageSize: number };
     activeTaskSnapshot?: boolean;
     artifactCenter?: boolean;
     artifactContent?: boolean;
@@ -1047,6 +1048,43 @@ export interface ProjectArtifactContentResponse {
     scripts: "blocked";
     externalResources: "blocked";
   };
+}
+
+export type GovernedEvidenceOutcome = "pending" | "succeeded" | "failed" | "cancelled" | "expired";
+export type GovernedEvidenceValidationStatus = "pending" | "passed" | "failed" | "not_available";
+export type GovernedEvidenceStage = "accepted" | "preparing" | "executing" | "governed_tool_use" | "waiting_for_approval" | "finalizing" | "terminal";
+export type GovernedEvidenceDetail =
+  | { kind: "stage"; stage: GovernedEvidenceStage; status: "pending" | "passed" | "failed" | "denied" | "not_available" | "available"; occurredAt: string }
+  | { kind: "verification"; category: "runtime_result" | "tool_execution" | "artifact_integrity" | "change_review"; status: GovernedEvidenceValidationStatus; count: number; occurredAt: string }
+  | { kind: "decision"; category: "approval" | "policy"; outcome: "approved" | "denied" | "allowed" | "confirmation_required" | "pending"; count: number; occurredAt: string }
+  | { kind: "artifact"; resource: "project_artifact_center"; artifactKind: ProjectArtifactKind; status: ProjectArtifactStatus; occurredAt: string }
+  | { kind: "change"; resource: "run_changes"; status: "available"; occurredAt: string };
+
+export interface GovernedEvidenceOptions { actorRef?: string; limit?: number; cursor?: string }
+
+export interface GovernedRunEvidenceResponse {
+  schemaVersion: "waggle.governed_evidence.v1";
+  capability: { id: "governed_run_evidence"; version: "v1" };
+  scope: { projectId: string; sessionId: string; runId: string };
+  status: GovernedEvidenceOutcome;
+  createdAt: string;
+  availableAt: string;
+  availability: "partial" | "complete";
+  summary: {
+    outcome: GovernedEvidenceOutcome;
+    validation: GovernedEvidenceValidationStatus;
+    stageCount: number;
+    approvalCounts: { required: number; approved: number; denied: number; pending: number };
+    policyCounts: { allowed: number; confirmationRequired: number; denied: number };
+    artifactCount: number;
+    changeCount: number;
+  };
+  details: readonly GovernedEvidenceDetail[];
+  detailCount: number;
+  truncated: boolean;
+  nextCursor?: string;
+  retention: { mode: "project_lifecycle"; projectStatus: "active" };
+  redaction: { secretsIncluded: false; promptsIncluded: false; rawTraceIncluded: false; toolPayloadsIncluded: false; fileContentIncluded: false; internalExecutionIdsIncluded: false };
 }
 
 export interface ListProjectsResponse {

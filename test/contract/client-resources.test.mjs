@@ -47,6 +47,7 @@ test("SDK client publishes resource route metadata for drift checks", () => {
   assert.ok(routeKeys.has("POST /waggle/v1/runs"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/events:stream"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/evidence"));
+  assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/governed-evidence"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/tool-calls/{toolCallId}"));
   assert.ok(routeKeys.has("GET /waggle/v1/runs/{runId}/diffs/{diffId}"));
   assert.ok(routeKeys.has("POST /waggle/v1/sessions/{sessionId}/archive"));
@@ -159,6 +160,38 @@ test("SDK artifact client exposes stable pages and bounded content options", asy
   assert.equal(calls[2].searchParams.get("offset"), "2");
   assert.equal(calls[2].searchParams.get("maxBytes"), "2");
   assert.equal(content.contentDisposition.type, "attachment");
+});
+
+test("SDK governed evidence client exposes typed stable pages", async () => {
+  const calls = [];
+  const fetch = async (url) => {
+    const parsed = new URL(url);
+    calls.push(parsed);
+    const cursor = parsed.searchParams.get("cursor");
+    return jsonResponse({
+      schemaVersion: "waggle.governed_evidence.v1",
+      capability: { id: "governed_run_evidence", version: "v1" },
+      scope: { projectId: "project_1", sessionId: "session_1", runId: "run_1" },
+      status: "succeeded",
+      createdAt: "2026-07-22T00:00:00.000Z",
+      availableAt: "2026-07-22T00:01:00.000Z",
+      availability: "complete",
+      summary: { outcome: "succeeded", validation: "passed", stageCount: 1, approvalCounts: { required: 0, approved: 0, denied: 0, pending: 0 }, policyCounts: { allowed: 0, confirmationRequired: 0, denied: 0 }, artifactCount: 0, changeCount: 0 },
+      details: [{ kind: "stage", stage: cursor === null ? "accepted" : "terminal", status: "passed", occurredAt: "2026-07-22T00:00:00.000Z" }],
+      detailCount: 2,
+      truncated: cursor === null,
+      ...(cursor === null ? { nextCursor: "next_evidence" } : {}),
+      retention: { mode: "project_lifecycle", projectStatus: "active" },
+      redaction: { secretsIncluded: false, promptsIncluded: false, rawTraceIncluded: false, toolPayloadsIncluded: false, fileContentIncluded: false, internalExecutionIdsIncluded: false }
+    });
+  };
+  const client = createWaggleClient({ baseUrl: "https://waggle.test", fetch, maxRetries: 0 });
+  const pages = [];
+  for await (const page of client.runs.governedEvidencePages("run_1", { actorRef: "user:sample", limit: 1 })) pages.push(page);
+  assert.deepEqual(pages.map((page) => page.details[0].stage), ["accepted", "terminal"]);
+  assert.equal(calls[0].searchParams.get("actorRef"), "user:sample");
+  assert.equal(calls[0].searchParams.get("limit"), "1");
+  assert.equal(calls[1].searchParams.get("cursor"), "next_evidence");
 });
 
 test("SDK compatibility metadata is concrete and client can evaluate server compatibility", async () => {
@@ -330,6 +363,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
   await client.runs.runModelSurface("run_1");
   await client.runs.runModelSurfaceExplain("run_1");
   await client.runs.evidence("run_1");
+  await client.runs.governedEvidence("run_1", { actorRef: "user:sample", limit: 20, cursor: "opaque" });
   client.runs.eventStreamPath("run_1", { fromSequence: 7, eventName: "typed", visibility: "developer" });
   await client.runs.toolCalls("run_1");
   await client.runs.toolCall("run_1", "tool_1");
@@ -407,6 +441,7 @@ test("SDK client exposes current resource namespaces and routes", async () => {
     "GET /waggle/v1/runs/run_1/run-model-surface",
     "GET /waggle/v1/runs/run_1/run-model-surface/explain",
     "GET /waggle/v1/runs/run_1/evidence",
+    "GET /waggle/v1/runs/run_1/governed-evidence",
     "GET /waggle/v1/runs/run_1/tool-calls",
     "GET /waggle/v1/runs/run_1/tool-calls/tool_1",
     "GET /waggle/v1/runs/run_1/tool-calls/tool_1/output",

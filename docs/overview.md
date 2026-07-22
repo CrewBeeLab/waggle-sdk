@@ -43,6 +43,8 @@ Runtime message events use a bounded public projection. A text or thinking delta
 
 Starting with SDK 0.8.21, `run.progress` exposes only the server-observed `phase` and `lastProgressAt`, while `ToolFailure` provides stable category, code, recovery action, retryability, and a redacted input fingerprint. Clients should feature-detect `capabilities.runProgress`, resume by sequence, and never parse failure message text or use the throttled public progress interval as a timeout clock.
 
+Starting with SDK 0.8.22, `runs.governedEvidence(runId, options)` returns a typed, product-safe `GovernedRunEvidenceResponse`; `runs.governedEvidencePages()` follows its opaque cursor. The response contains stable outcome, validation, stage, approval/policy category, and Artifact/Changes resource summaries. It intentionally excludes prompts, raw trace, tool payloads, file content, commands, and internal execution identifiers. Treat Project/Session/Run scope as public resource locators, hide them in ordinary UI, and expect every page or subsequent Artifact/Changes open to be authorized again by the Control Plane.
+
 Migration from 0.8.8:
 
 - Read `payload.delta` and correlate by `payload.messagePartId`; do not inspect `payload.assistantMessageEvent` or `payload.message`.

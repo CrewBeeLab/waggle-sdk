@@ -23,6 +23,8 @@ import type {
   CreateSessionRunRequest,
   CreateAgentSessionRequest,
   JsonObject,
+  GovernedEvidenceOptions,
+  GovernedRunEvidenceResponse,
   ListProjectSessionsOptions,
   ListProjectsRequest,
   ListProjectsResponse,
@@ -303,6 +305,8 @@ export interface WaggleClient {
     trace(runId: string): Promise<JsonObject>;
     audit(runId: string): Promise<JsonObject>;
     evidence(runId: string): Promise<JsonObject>;
+    governedEvidence(runId: string, options?: GovernedEvidenceOptions): Promise<GovernedRunEvidenceResponse>;
+    governedEvidencePages(runId: string, options?: GovernedEvidenceOptions): AsyncIterable<GovernedRunEvidenceResponse>;
     toolCalls(runId: string): Promise<JsonObject>;
     toolCall(runId: string, toolCallId: string): Promise<ToolCallPublicView>;
     toolCallOutput(runId: string, toolCallId: string): Promise<JsonObject>;
@@ -502,6 +506,8 @@ export function createWaggleClient(options: WaggleClientOptions): WaggleClient {
       trace: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/trace`),
       audit: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/audit`),
       evidence: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/evidence`),
+      governedEvidence: (runId, evidenceOptions) => get<GovernedRunEvidenceResponse>(`/waggle/v1/runs/${encode(runId)}/governed-evidence${governedEvidenceQuery(evidenceOptions)}`),
+      governedEvidencePages: (runId, evidenceOptions) => listGovernedEvidencePages(get, runId, evidenceOptions),
       toolCalls: (runId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls`),
       toolCall: (runId, toolCallId) => get<ToolCallPublicView>(`/waggle/v1/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}`),
       toolCallOutput: (runId, toolCallId) => get<JsonObject>(`/waggle/v1/runs/${encode(runId)}/tool-calls/${encode(toolCallId)}/output?view=preview`),
@@ -686,6 +692,34 @@ function projectArtifactsQuery(options: ProjectArtifactsOptions | undefined): st
   if (options.cursor !== undefined) query.set("cursor", options.cursor);
   const value = query.toString();
   return value.length === 0 ? "" : `?${value}`;
+}
+
+function governedEvidenceQuery(options: GovernedEvidenceOptions | undefined): string {
+  if (options === undefined) return "";
+  const query = new URLSearchParams();
+  if (options.actorRef !== undefined) query.set("actorRef", options.actorRef);
+  if (options.limit !== undefined) query.set("limit", String(options.limit));
+  if (options.cursor !== undefined) query.set("cursor", options.cursor);
+  const value = query.toString();
+  return value.length === 0 ? "" : `?${value}`;
+}
+
+async function* listGovernedEvidencePages(get: <T>(path: string) => Promise<T>, runId: string, options: GovernedEvidenceOptions | undefined): AsyncIterable<GovernedRunEvidenceResponse> {
+  let cursor = options?.cursor;
+  const seenCursors = new Set<string>();
+  while (true) {
+    const response = await get<GovernedRunEvidenceResponse>(`/waggle/v1/runs/${encode(runId)}/governed-evidence${governedEvidenceQuery({ ...options, ...(cursor === undefined ? {} : { cursor }) })}`);
+    if (!isRecord(response) || !Array.isArray(response.details) || typeof response.truncated !== "boolean") {
+      throw new WaggleValidationError("Waggle governed evidence response is invalid.", { status: 0, responseBody: response });
+    }
+    yield response;
+    if (!response.truncated) return;
+    if (typeof response.nextCursor !== "string" || response.nextCursor.length === 0 || response.nextCursor === cursor || seenCursors.has(response.nextCursor)) {
+      throw new WaggleValidationError("Waggle governed evidence pagination did not advance its cursor.", { status: 0, responseBody: response });
+    }
+    seenCursors.add(response.nextCursor);
+    cursor = response.nextCursor;
+  }
 }
 
 function projectArtifactContentQuery(options: ProjectArtifactContentOptions): string {

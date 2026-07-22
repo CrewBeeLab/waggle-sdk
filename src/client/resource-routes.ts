@@ -125,6 +125,7 @@ export const waggleClientResourceRoutes = [
   { method: "GET", path: "/waggle/v1/runs/{runId}/trace", resource: "runs.trace" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/audit", resource: "runs.audit" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/evidence", resource: "runs.evidence" },
+  { method: "GET", path: "/waggle/v1/runs/{runId}/governed-evidence", resource: "runs.governedEvidence" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/tool-calls", resource: "runs.toolCalls" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/tool-calls/{toolCallId}", resource: "runs.toolCall" },
   { method: "GET", path: "/waggle/v1/runs/{runId}/tool-calls/{toolCallId}/output", resource: "runs.toolCallOutput" },
