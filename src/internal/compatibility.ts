@@ -1,8 +1,8 @@
 export const sdkCompatibility = {
-  sdkVersion: "0.8.20",
+  sdkVersion: "0.8.21",
   supportedApiVersions: ["waggle.v1"],
   supportedProtocolVersions: ["waggle.v1alpha7"],
-  generatedFromProtocolSha: "288eced0d63e76d22046ec251041ca14cf054cbe8a892e9c78f2979b1e77587d",
+  generatedFromProtocolSha: "5283000dc4c27179ee5b4f9beb3baddfacb3e5700662b9e4bbb5cf703124ae7d",
 } as const;
 
 export type WaggleSdkCompatibility = typeof sdkCompatibility;

@@ -41,6 +41,8 @@ Runtime message events use a bounded public projection. A text or thinking delta
 
 `OrderedRunEventQueue` now supports `allowSparseSequences`. The SDK timeline controller enables it because public sequences are immutable trace cursors and may skip internal or redacted events. HTTP and SSE remain ordered by sequence; consumers should resume from the last applied sequence and must not infer that every integer is product-visible.
 
+Starting with SDK 0.8.21, `run.progress` exposes only the server-observed `phase` and `lastProgressAt`, while `ToolFailure` provides stable category, code, recovery action, retryability, and a redacted input fingerprint. Clients should feature-detect `capabilities.runProgress`, resume by sequence, and never parse failure message text or use the throttled public progress interval as a timeout clock.
+
 Migration from 0.8.8:
 
 - Read `payload.delta` and correlate by `payload.messagePartId`; do not inspect `payload.assistantMessageEvent` or `payload.message`.

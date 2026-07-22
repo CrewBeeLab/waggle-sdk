@@ -342,6 +342,19 @@ export interface ToolPreview {
   summaryItems?: readonly { readonly label: string; readonly value: string }[];
 }
 
+export type ToolFailureCategory = "schema_input" | "patch_parse" | "path_guard" | "policy" | "workspace_view" | "provider" | "internal";
+
+export type ToolFailureRecoveryAction = "revise_input" | "request_permission" | "inspect_workspace" | "retry" | "contact_operator" | "stop";
+
+export interface ToolFailure extends JsonObject {
+  category: ToolFailureCategory;
+  code: string;
+  reason: string;
+  recoveryAction: ToolFailureRecoveryAction;
+  retryable: boolean;
+  inputFingerprint?: string;
+}
+
 export interface ToolCallPublicView {
   toolCallId: string;
   toolName?: string;
@@ -362,6 +375,7 @@ export interface ToolCallPublicView {
   confirmationRef?: JsonObject;
   actions?: readonly JsonObject[];
   developerRefs?: JsonObject;
+  failure?: ToolFailure;
 }
 
 export interface RunEvent {
@@ -389,6 +403,7 @@ export type RunEventType =
   | "run.context_packed"
   | "run.worker_scheduled"
   | "run.started"
+  | "run.progress"
   | "run.loop.phase_changed"
   | "message.part.started"
   | "message.part.delta"
@@ -430,12 +445,20 @@ export interface MessageRunEventPayload extends JsonObject {
   renderHint?: "plain_streaming" | "markdown" | string;
 }
 
+export type RunProgressPhase = "preparing" | "model" | "tool" | "waiting_for_confirmation" | "finalizing";
+
+export interface RunProgressPayload extends JsonObject {
+  phase: RunProgressPhase;
+  lastProgressAt: string;
+}
+
 export interface ToolCallRunEventPayload extends JsonObject {
   toolCallId?: string;
   toolName?: string;
   input?: JsonObject;
   output?: JsonObject;
   reason?: string;
+  failure?: ToolFailure;
 }
 
 export interface PermissionDecisionRunEventPayload extends JsonObject {
@@ -455,7 +478,7 @@ export interface ConfirmationRequestedRunEventPayload extends JsonObject {
 
 export type ProductVisibleRunEvent = RunEvent & {
   type: RunEventType;
-  payload: JsonObject | MessageRunEventPayload | ToolCallRunEventPayload | PermissionDecisionRunEventPayload | ConfirmationRequestedRunEventPayload;
+  payload: JsonObject | RunProgressPayload | MessageRunEventPayload | ToolCallRunEventPayload | PermissionDecisionRunEventPayload | ConfirmationRequestedRunEventPayload;
 };
 
 export interface BusinessEffectProposal {
@@ -1327,7 +1350,7 @@ export interface ContextDefinitionsValidationResponse {
 
 export interface CallbackEventEnvelope<TPayload = unknown> {
   eventId: string;
-  eventType: "run.lifecycle" | "message.delta" | "message.completed" | "tool.call.public_view" | "business_effect.proposed" | "confirmation.required" | "confirmation.resolved" | "artifact.created" | "evidence.ready" | "run.terminal";
+  eventType: "run.lifecycle" | "run.progress" | "message.delta" | "message.completed" | "tool.call.public_view" | "business_effect.proposed" | "confirmation.required" | "confirmation.resolved" | "artifact.created" | "evidence.ready" | "run.terminal";
   providerId: string;
   projectId: string;
   runId: string;

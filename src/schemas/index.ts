@@ -78,6 +78,8 @@ export const schemaRegistry = {
   productConfirmationDecision: { contract: "ProductConfirmationDecision", schemaName: "ProductConfirmationDecision" },
   productCommitResult: { contract: "ProductCommitResult", schemaName: "ProductCommitResult" },
   runEvent: { contract: "RunEvent", schemaName: "RunEvent" },
+  runProgressPayload: { contract: "RunProgressPayload", schemaName: "RunProgressPayload" },
+  toolFailure: { contract: "ToolFailure", schemaName: "ToolFailure" },
   runDiff: { contract: "RunDiffResponse", schemaName: "RunDiffResponse" },
   runDiffFile: { contract: "RunDiffFileResponse", schemaName: "RunDiffFileResponse" }
 } as const;
